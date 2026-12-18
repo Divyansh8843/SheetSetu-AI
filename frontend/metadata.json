@@ -1,0 +1,6 @@
+{
+  "name": "SheetSetu AI",
+  "description": "Connecting people facing winter cold waves with blankets, warm clothing, local NGOs, and volunteers.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
