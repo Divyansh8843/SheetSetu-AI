@@ -71,7 +71,7 @@ export function HomePage() {
                 <Button
                   variant="outline"
                   size="lg"
-                  onClick={() => navigate('/status/REQ-104')}
+                  onClick={() => navigate(requests.length > 0 ? `/status/${requests[0].id}` : '/status')}
                   className="bg-white/10 text-white border-white/25 hover:bg-white/20 hover:border-white/40 sm:w-auto"
                 >
                   <span>{copy.hero.secondaryCta}</span>
@@ -289,7 +289,7 @@ export function HomePage() {
             description="Start a winter relief request via chat to match with nearby NGOs."
             action={
               <Button onClick={() => goAsRole('requester', '/request')}>
-                Request Blankets
+                Create a request
               </Button>
             }
           />

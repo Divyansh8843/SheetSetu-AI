@@ -11,28 +11,32 @@ interface NavLinkItem {
 }
 
 export function Layout({ children }: { children: React.ReactNode }) {
-  const { role, setRole, language, setLanguage } = useSheetSetu();
+  const { role, setRole, language, setLanguage, requests } = useSheetSetu();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const location = useLocation();
   const navigate = useNavigate();
 
   const copy = UI_COPY[language];
+  const pickStatusPath = (preferredId: string) => {
+    if (requests.some((r) => r.id === preferredId)) return `/status/${preferredId}`;
+    return requests.length > 0 ? `/status/${requests[0].id}` : '/status';
+  };
 
   const navLinksByRole: Record<UserRole, NavLinkItem[]> = {
     requester: [
       { to: '/', label: copy.nav.home },
       { to: '/request', label: copy.nav.request },
-      { to: '/status/REQ-104', label: copy.nav.status },
+      { to: pickStatusPath('REQ-104'), label: copy.nav.status },
     ],
     ngo: [
       { to: '/', label: copy.nav.home },
       { to: '/ngo', label: copy.nav.ngo },
-      { to: '/status/REQ-101', label: copy.nav.status },
+      { to: pickStatusPath('REQ-101'), label: copy.nav.status },
     ],
     volunteer: [
       { to: '/', label: copy.nav.home },
       { to: '/volunteer', label: copy.nav.volunteer },
-      { to: '/status/REQ-106', label: copy.nav.status },
+      { to: pickStatusPath('REQ-106'), label: copy.nav.status },
     ],
     admin: [
       { to: '/', label: copy.nav.home },

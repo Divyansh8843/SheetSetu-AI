@@ -302,12 +302,22 @@ export function AdminPage() {
 
         {visibleRequests.length === 0 ? (
           <EmptyState
-            title="No requests in this status"
-            description="Select All Statuses to view the complete request queue."
+            title={requests.length === 0 ? 'No requests yet' : 'No requests in this status'}
+            description={
+              requests.length === 0
+                ? 'Start a winter relief request via chat to see coordination metrics here.'
+                : 'Select All Statuses to view the complete request queue.'
+            }
             action={
-              <Button variant="outline" onClick={() => setStatusFilter('ALL')}>
-                Reset Filter
-              </Button>
+              requests.length === 0 ? (
+                <Link to="/request">
+                  <Button variant="primary">Create a request</Button>
+                </Link>
+              ) : (
+                <Button variant="outline" onClick={() => setStatusFilter('ALL')}>
+                  Reset Filter
+                </Button>
+              )
             }
           />
         ) : (

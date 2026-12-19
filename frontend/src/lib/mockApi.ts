@@ -995,8 +995,10 @@ const SheetSetuContext = createContext<SheetSetuContextValue | null>(null);
 export function SheetSetuProvider({ children }: { children: React.ReactNode }) {
   const [role, setRole] = useState<UserRole>('requester');
   const [language, setLanguage] = useState<Language>('en');
-  const [ngos, setNgos] = useState<NgoOrganisation[]>(INITIAL_NGOS);
-  const [requests, setRequests] = useState<ReliefRequest[]>(INITIAL_REQUESTS);
+  const [ngos, setNgos] = useState<NgoOrganisation[]>(() => (USE_LIVE_API ? [] : INITIAL_NGOS));
+  const [requests, setRequests] = useState<ReliefRequest[]>(() =>
+    USE_LIVE_API ? [] : INITIAL_REQUESTS
+  );
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
@@ -1089,14 +1091,23 @@ export function SheetSetuProvider({ children }: { children: React.ReactNode }) {
   const submitNewRequest = useCallback(
     async (input: CreateRequestInput): Promise<ReliefRequest> => {
       if (USE_LIVE_API) {
-        const created = await liveApi.createRequest(input);
-        await refreshFromApi();
-        addToast({
-          type: 'success',
-          title: `Request ${created.id} submitted`,
-          description: created.aiReason || 'Matched for human approval.',
-        });
-        return created;
+        try {
+          const created = await liveApi.createRequest(input);
+          await refreshFromApi();
+          addToast({
+            type: 'success',
+            title: `Request ${created.id} submitted`,
+            description: created.aiReason || 'Matched for human approval.',
+          });
+          return created;
+        } catch (err) {
+          addToast({
+            type: 'error',
+            title: 'Could not submit request',
+            description: err instanceof Error ? err.message : 'Unable to reach SheetSetu API.',
+          });
+          throw err;
+        }
       }
       const { created, match } = buildNewRequest(input, ngos, requests.length);
       setRequests((prev) => [created, ...prev]);
@@ -1190,13 +1201,21 @@ export function SheetSetuProvider({ children }: { children: React.ReactNode }) {
   const updateNgoStock = useCallback(
     async (ngoId: string, item: ItemType, newAvailable: number) => {
       if (USE_LIVE_API) {
-        await liveApi.updateInventory(ngoId, item, newAvailable);
-        await refreshFromApi();
-        addToast({
-          type: 'success',
-          title: 'Inventory updated',
-          description: `Available stock set to ${newAvailable}.`,
-        });
+        try {
+          await liveApi.updateInventory(ngoId, item, newAvailable);
+          await refreshFromApi();
+          addToast({
+            type: 'success',
+            title: 'Inventory updated',
+            description: `Available stock set to ${newAvailable}.`,
+          });
+        } catch (err) {
+          addToast({
+            type: 'error',
+            title: 'Inventory update failed',
+            description: err instanceof Error ? err.message : 'Unable to reach SheetSetu API.',
+          });
+        }
         return;
       }
       const result = applyUpdateStock(ngoId, item, newAvailable, ngos);
@@ -1229,12 +1248,19 @@ export function SheetSetuProvider({ children }: { children: React.ReactNode }) {
           });
           return { ok: true, message: 'Claimed successfully' };
         } catch (err) {
-          const message =
-            err instanceof ApiError && err.status === 409
-              ? 'Already claimed'
-              : err instanceof Error
-                ? err.message
-                : 'Claim failed';
+          const isConflict = err instanceof ApiError && err.status === 409;
+          const message = isConflict
+            ? 'Another volunteer already claimed this task'
+            : err instanceof Error
+              ? err.message
+              : 'Claim failed';
+          if (isConflict) {
+            try {
+              await refreshFromApi();
+            } catch {
+              // Keep toast feedback even if refresh fails
+            }
+          }
           addToast({
             type: 'warning',
             title: message,
@@ -1293,8 +1319,17 @@ export function SheetSetuProvider({ children }: { children: React.ReactNode }) {
   const markPickedUp = useCallback(
     async (requestId: string) => {
       if (USE_LIVE_API) {
-        await liveApi.updateTaskStatus(requestId, 'IN_TRANSIT');
-        await refreshFromApi();
+        try {
+          await liveApi.updateTaskStatus(requestId, 'IN_TRANSIT');
+          await refreshFromApi();
+        } catch (err) {
+          addToast({
+            type: 'error',
+            title: 'Could not update status',
+            description: err instanceof Error ? err.message : 'Unable to reach SheetSetu API.',
+          });
+          return;
+        }
       } else {
         setRequests((prev) => applyPickUpTask(requestId, prev).nextRequests);
       }
@@ -1308,23 +1343,34 @@ export function SheetSetuProvider({ children }: { children: React.ReactNode }) {
   );
 
   const completeDelivery = useCallback(
-    async (requestId: string, note: string) => {
+    async (requestId: string, note: string): Promise<boolean> => {
       if (USE_LIVE_API) {
-        await liveApi.updateTaskStatus(requestId, 'COMPLETED', note);
-        await refreshFromApi();
-        return;
+        try {
+          await liveApi.updateTaskStatus(requestId, 'COMPLETED', note);
+          await refreshFromApi();
+          return true;
+        } catch (err) {
+          addToast({
+            type: 'error',
+            title: 'Could not complete delivery',
+            description: err instanceof Error ? err.message : 'Unable to reach SheetSetu API.',
+          });
+          return false;
+        }
       }
       const result = applyCompleteDelivery(requestId, note, requests, ngos);
-      if (!result) return;
+      if (!result) return false;
       setNgos(result.nextNgos);
       setRequests(result.nextRequests);
+      return true;
     },
-    [requests, ngos, refreshFromApi]
+    [requests, ngos, addToast, refreshFromApi]
   );
 
   const markDelivered = useCallback(
     async (requestId: string) => {
-      await completeDelivery(requestId, 'Delivered by volunteer at drop-off location');
+      const ok = await completeDelivery(requestId, 'Delivered by volunteer at drop-off location');
+      if (!ok) return;
       addToast({
         type: 'success',
         title: `${requestId} delivered`,
@@ -1336,7 +1382,8 @@ export function SheetSetuProvider({ children }: { children: React.ReactNode }) {
 
   const confirmReceived = useCallback(
     async (requestId: string) => {
-      await completeDelivery(requestId, 'Confirmed received by requester at shelter');
+      const ok = await completeDelivery(requestId, 'Confirmed received by requester at shelter');
+      if (!ok) return;
       addToast({
         type: 'success',
         title: 'Receipt confirmed!',
@@ -1390,13 +1437,21 @@ export function SheetSetuProvider({ children }: { children: React.ReactNode }) {
   const cancelRequest = useCallback(
     async (requestId: string) => {
       if (USE_LIVE_API) {
-        await liveApi.cancelRequest(requestId);
-        await refreshFromApi();
-        addToast({
-          type: 'info',
-          title: `Request ${requestId} cancelled`,
-          description: 'Reserved stock released if any.',
-        });
+        try {
+          await liveApi.cancelRequest(requestId);
+          await refreshFromApi();
+          addToast({
+            type: 'info',
+            title: `Request ${requestId} cancelled`,
+            description: 'Reserved stock released if any.',
+          });
+        } catch (err) {
+          addToast({
+            type: 'error',
+            title: 'Cancel failed',
+            description: err instanceof Error ? err.message : 'Unable to reach SheetSetu API.',
+          });
+        }
         return;
       }
       const result = applyCancelRequest(requestId, requests, ngos);

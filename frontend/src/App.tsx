@@ -25,7 +25,7 @@ export default function App() {
             <Route path="/ngo" element={<NgoDashboardPage />} />
             <Route path="/volunteer" element={<VolunteerBoardPage />} />
             <Route path="/status/:id" element={<StatusTrackerPage />} />
-            <Route path="/status" element={<Navigate to="/status/REQ-104" replace />} />
+            <Route path="/status" element={<StatusTrackerPage />} />
             <Route path="/admin" element={<AdminPage />} />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>

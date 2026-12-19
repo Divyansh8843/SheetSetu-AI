@@ -357,10 +357,18 @@ export function NgoDashboardPage() {
 
         {filteredRequests.length === 0 ? (
           <EmptyState
-            title="All caught up!"
-            description="There are no requests matching this filter right now."
+            title={requests.length === 0 ? 'No requests yet' : 'All caught up!'}
+            description={
+              requests.length === 0
+                ? 'Start a winter relief request via chat to see incoming matches here.'
+                : 'There are no requests matching this filter right now.'
+            }
             action={
-              requestFilter !== 'all' ? (
+              requests.length === 0 ? (
+                <Link to="/request">
+                  <Button variant="primary">Create a request</Button>
+                </Link>
+              ) : requestFilter !== 'all' ? (
                 <Button variant="outline" onClick={() => setRequestFilter('all')}>
                   Show All Requests
                 </Button>

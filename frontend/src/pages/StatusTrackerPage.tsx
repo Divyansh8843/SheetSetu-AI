@@ -33,7 +33,7 @@ export function StatusTrackerPage() {
     cancelRequest,
   } = useSheetSetu();
 
-  const request = requests.find((r) => r.id === id);
+  const request = id ? requests.find((r) => r.id === id) : requests[0];
   const [qtyInput, setQtyInput] = useState<string>(request ? String(request.quantity) : '25');
   const [confirmCancelOpen, setConfirmCancelOpen] = useState(false);
   const [busyAction, setBusyAction] = useState<string | null>(null);
@@ -62,14 +62,30 @@ export function StatusTrackerPage() {
   }
 
   if (!request) {
+    if (requests.length === 0) {
+      return (
+        <div className="max-w-5xl mx-auto px-4 sm:px-6 py-10">
+          <EmptyState
+            title="No requests yet"
+            description="Start a winter relief request via chat to see live matching and delivery tracking."
+            action={
+              <Link to="/request">
+                <Button variant="primary">Create a request</Button>
+              </Link>
+            }
+          />
+        </div>
+      );
+    }
+
     return (
       <div className="max-w-5xl mx-auto px-4 sm:px-6 py-10">
         <EmptyState
           title={`Request "${id ?? ''}" not found`}
-          description="Check the request ID or choose one of the active relief requests below."
+          description="Check the request ID or view an active relief request."
           action={
-            <Link to="/status/REQ-104">
-              <Button variant="primary">View Active Request (REQ-104)</Button>
+            <Link to={`/status/${requests[0].id}`}>
+              <Button variant="primary">View Active Request ({requests[0].id})</Button>
             </Link>
           }
         />

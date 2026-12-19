@@ -6,6 +6,8 @@ import type {
   NgoOrganisation,
   ReliefRequest,
   RequestStatus,
+  StockEntry,
+  UrgencyLevel,
 } from './types';
 import { mockApiHandlers } from './mockApi';
 import { extractFieldsFromMessage } from './nlpExtractor';
@@ -13,6 +15,79 @@ import { extractFieldsFromMessage } from './nlpExtractor';
 const USE_MOCK = import.meta.env.VITE_USE_MOCK === 'true';
 const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL ?? '').replace(/\/+$/, '');
 const AUTH_TOKEN_STORAGE_KEY = 'sheetsetu_auth_token';
+
+const VALID_STATUSES: RequestStatus[] = [
+  'SUBMITTED',
+  'MATCHED',
+  'APPROVED',
+  'ASSIGNED',
+  'IN_TRANSIT',
+  'COMPLETED',
+  'CANCELLED',
+];
+
+const VALID_URGENCIES: UrgencyLevel[] = ['LOW', 'MEDIUM', 'HIGH', 'CRITICAL'];
+
+const ITEM_KEYS: ItemType[] = ['blankets', 'jackets', 'sweaters', 'winter_kits'];
+
+function normalizeStatus(raw: unknown): RequestStatus {
+  const upper = String(raw ?? 'SUBMITTED').toUpperCase() as RequestStatus;
+  return VALID_STATUSES.includes(upper) ? upper : 'SUBMITTED';
+}
+
+function normalizeUrgency(raw: unknown): UrgencyLevel {
+  const upper = String(raw ?? 'MEDIUM').toUpperCase() as UrgencyLevel;
+  return VALID_URGENCIES.includes(upper) ? upper : 'MEDIUM';
+}
+
+function normalizeDraft(raw: ExtractedDraft): ExtractedDraft {
+  return {
+    ...raw,
+    urgency: raw.urgency ? normalizeUrgency(raw.urgency) : undefined,
+  };
+}
+
+function normalizeRequest(raw: ReliefRequest): ReliefRequest {
+  const status = normalizeStatus(raw.status);
+  const timeline = Array.isArray(raw.timeline)
+    ? raw.timeline.map((ev) => ({
+        ...ev,
+        status: normalizeStatus(ev.status),
+      }))
+    : [];
+  return {
+    ...raw,
+    status,
+    urgency: normalizeUrgency(raw.urgency),
+    reservedQuantity: Number(raw.reservedQuantity ?? 0),
+    quantity: Number(raw.quantity ?? 0),
+    distanceKm: Number(raw.distanceKm ?? 0),
+    suggestedNgoId: raw.suggestedNgoId ?? '',
+    timeline,
+  };
+}
+
+function normalizeStockEntry(raw?: Partial<StockEntry>): StockEntry {
+  return {
+    available: Number(raw?.available ?? 0),
+    reserved: Number(raw?.reserved ?? 0),
+    distributed: Number(raw?.distributed ?? 0),
+    capacity: Number(raw?.capacity ?? 0),
+  };
+}
+
+function normalizeNgo(raw: NgoOrganisation): NgoOrganisation {
+  const inventory = {} as Record<ItemType, StockEntry>;
+  for (const key of ITEM_KEYS) {
+    inventory[key] = normalizeStockEntry(raw.inventory?.[key]);
+  }
+  return {
+    ...raw,
+    distanceKm: Number(raw.distanceKm ?? 0),
+    isDemoData: true,
+    inventory,
+  };
+}
 
 let inMemoryAuthToken: string | null = null;
 
@@ -72,10 +147,18 @@ async function apiFetch<T>(path: string, init: RequestInit = {}): Promise<T> {
     headers.set('Content-Type', 'application/json');
   }
 
-  const response = await fetch(`${API_BASE_URL}${path}`, {
-    ...init,
-    headers,
-  });
+  let response: Response;
+  try {
+    response = await fetch(`${API_BASE_URL}${path}`, {
+      ...init,
+      headers,
+    });
+  } catch {
+    throw new ApiError(
+      0,
+      'Unable to reach SheetSetu API. Please check your connection and try again.'
+    );
+  }
 
   if (response.status === 409) {
     throw new ApiError(409, 'Already claimed');
@@ -132,10 +215,11 @@ export async function parseMessage(
   if (USE_MOCK) {
     return extractFieldsFromMessage(text, previous);
   }
-  return apiFetch<ExtractedDraft>('/agent/parse', {
+  const res = await apiFetch<ExtractedDraft>('/agent/parse', {
     method: 'POST',
     body: JSON.stringify({ text, previous }),
   });
+  return normalizeDraft(res);
 }
 
 /**
@@ -147,10 +231,11 @@ export async function createRequest(input: CreateRequestInput): Promise<ReliefRe
   if (USE_MOCK) {
     return runMock(() => mockApiHandlers.createRequest(input));
   }
-  return apiFetch<ReliefRequest>('/requests', {
+  const res = await apiFetch<ReliefRequest>('/requests', {
     method: 'POST',
     body: JSON.stringify(input),
   });
+  return normalizeRequest(res);
 }
 
 /**
@@ -169,9 +254,10 @@ export async function listRequests(filter?: {
   if (filter?.status) params.set('status', filter.status);
   if (filter?.ngoId) params.set('ngoId', filter.ngoId);
   const query = params.toString();
-  return apiFetch<ReliefRequest[]>(query ? `/requests?${query}` : '/requests', {
+  const res = await apiFetch<ReliefRequest[]>(query ? `/requests?${query}` : '/requests', {
     method: 'GET',
   });
+  return Array.isArray(res) ? res.map(normalizeRequest) : [];
 }
 
 /**
@@ -183,9 +269,13 @@ export async function getMatches(id: string): Promise<MatchSuggestion> {
   if (USE_MOCK) {
     return runMock(() => mockApiHandlers.getMatches(id));
   }
-  return apiFetch<MatchSuggestion>(`/matches/${encodeURIComponent(id)}`, {
+  const res = await apiFetch<MatchSuggestion>(`/matches/${encodeURIComponent(id)}`, {
     method: 'GET',
   });
+  return {
+    ...res,
+    suggestedNgo: res.suggestedNgo ? normalizeNgo(res.suggestedNgo) : null,
+  };
 }
 
 /**
@@ -197,9 +287,10 @@ export async function approveRequest(id: string): Promise<ReliefRequest> {
   if (USE_MOCK) {
     return runMock(() => mockApiHandlers.approveRequest(id));
   }
-  return apiFetch<ReliefRequest>(`/requests/${encodeURIComponent(id)}/approve`, {
+  const res = await apiFetch<ReliefRequest>(`/requests/${encodeURIComponent(id)}/approve`, {
     method: 'POST',
   });
+  return normalizeRequest(res);
 }
 
 /**
@@ -211,10 +302,11 @@ export async function declineRequest(id: string, reason: string): Promise<Relief
   if (USE_MOCK) {
     return runMock(() => mockApiHandlers.declineRequest(id, reason));
   }
-  return apiFetch<ReliefRequest>(`/requests/${encodeURIComponent(id)}/decline`, {
+  const res = await apiFetch<ReliefRequest>(`/requests/${encodeURIComponent(id)}/decline`, {
     method: 'POST',
     body: JSON.stringify({ reason }),
   });
+  return normalizeRequest(res);
 }
 
 /**
@@ -226,10 +318,11 @@ export async function claimTask(id: string, volunteerName?: string): Promise<Rel
   if (USE_MOCK) {
     return runMock(() => mockApiHandlers.claimTask(id, volunteerName));
   }
-  return apiFetch<ReliefRequest>(`/tasks/${encodeURIComponent(id)}/claim`, {
+  const res = await apiFetch<ReliefRequest>(`/tasks/${encodeURIComponent(id)}/claim`, {
     method: 'POST',
     body: JSON.stringify({ volunteerName }),
   });
+  return normalizeRequest(res);
 }
 
 /**
@@ -245,10 +338,11 @@ export async function updateTaskStatus(
   if (USE_MOCK) {
     return runMock(() => mockApiHandlers.updateTaskStatus(id, status, note));
   }
-  return apiFetch<ReliefRequest>(`/tasks/${encodeURIComponent(id)}/status`, {
+  const res = await apiFetch<ReliefRequest>(`/tasks/${encodeURIComponent(id)}/status`, {
     method: 'POST',
     body: JSON.stringify({ status, note }),
   });
+  return normalizeRequest(res);
 }
 
 /**
@@ -260,10 +354,11 @@ export async function updateRequestQuantity(id: string, quantity: number): Promi
   if (USE_MOCK) {
     return runMock(() => mockApiHandlers.updateRequestQuantity(id, quantity));
   }
-  return apiFetch<ReliefRequest>(`/requests/${encodeURIComponent(id)}`, {
+  const res = await apiFetch<ReliefRequest>(`/requests/${encodeURIComponent(id)}`, {
     method: 'PATCH',
     body: JSON.stringify({ quantity }),
   });
+  return normalizeRequest(res);
 }
 
 /**
@@ -275,9 +370,10 @@ export async function cancelRequest(id: string): Promise<ReliefRequest> {
   if (USE_MOCK) {
     return runMock(() => mockApiHandlers.cancelRequest(id));
   }
-  return apiFetch<ReliefRequest>(`/requests/${encodeURIComponent(id)}/cancel`, {
+  const res = await apiFetch<ReliefRequest>(`/requests/${encodeURIComponent(id)}/cancel`, {
     method: 'POST',
   });
+  return normalizeRequest(res);
 }
 
 /**
@@ -290,9 +386,10 @@ export async function getInventory(ngoId?: string): Promise<NgoOrganisation[]> {
     return runMock(() => mockApiHandlers.getInventory(ngoId));
   }
   const query = ngoId ? `?ngoId=${encodeURIComponent(ngoId)}` : '';
-  return apiFetch<NgoOrganisation[]>(`/inventory${query}`, {
+  const res = await apiFetch<NgoOrganisation[]>(`/inventory${query}`, {
     method: 'GET',
   });
+  return Array.isArray(res) ? res.map(normalizeNgo) : [];
 }
 
 /**
@@ -308,8 +405,9 @@ export async function updateInventory(
   if (USE_MOCK) {
     return runMock(() => mockApiHandlers.updateInventory(ngoId, item, available));
   }
-  return apiFetch<NgoOrganisation>('/inventory', {
+  const res = await apiFetch<NgoOrganisation>('/inventory', {
     method: 'PUT',
     body: JSON.stringify({ ngoId, item, available }),
   });
+  return normalizeNgo(res);
 }

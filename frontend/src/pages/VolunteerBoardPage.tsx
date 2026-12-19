@@ -16,6 +16,8 @@ import { Card } from '../components/ui/Card';
 import { Badge, DemoDataBadge, StatusBadge, UrgencyBadge } from '../components/ui/Badge';
 import { EmptyState, ErrorState, SkeletonDashboard } from '../components/ui/StateViews';
 
+const USE_MOCK = import.meta.env.VITE_USE_MOCK === 'true';
+
 export function VolunteerBoardPage() {
   const {
     ngos,
@@ -103,15 +105,17 @@ export function VolunteerBoardPage() {
           </p>
         </div>
 
-        <Button
-          variant="amber"
-          loading={raceRunning}
-          onClick={handleSimulateRace}
-          disabled={openClaimableTasks.length === 0}
-        >
-          <Zap className="w-4 h-4" aria-hidden="true" />
-          <span>Simulate two volunteers claiming at once</span>
-        </Button>
+        {USE_MOCK && (
+          <Button
+            variant="amber"
+            loading={raceRunning}
+            onClick={handleSimulateRace}
+            disabled={openClaimableTasks.length === 0}
+          >
+            <Zap className="w-4 h-4" aria-hidden="true" />
+            <span>Simulate two volunteers claiming at once</span>
+          </Button>
+        )}
       </div>
 
       {/* My Tasks Section */}
