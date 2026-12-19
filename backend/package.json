@@ -1,12 +1,28 @@
 {
-  "name": "backend",
+  "name": "sheetsetu-backend",
   "version": "1.0.0",
-  "main": "index.js",
+  "description": "SheetSetu AI — Member B backend (API, DynamoDB rules, agent tools)",
+  "main": "local-server.js",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "dev": "node local-server.js",
+    "start": "node local-server.js",
+    "seed": "node scripts/seed.js",
+    "create-tables": "node scripts/create-tables.js",
+    "test:flow": "node scripts/test-flow.js",
+    "test:hindi": "node scripts/test-hindi.js",
+    "test": "npm run test:flow && npm run test:hindi"
   },
-  "keywords": [],
-  "author": "",
+  "keywords": ["sheetsetu", "aws", "lambda", "dynamodb", "bedrock"],
+  "author": "Tech-Titans",
   "license": "ISC",
-  "description": ""
+  "dependencies": {
+    "@aws-sdk/client-bedrock-runtime": "^3.758.0",
+    "@aws-sdk/client-dynamodb": "^3.758.0",
+    "@aws-sdk/client-sns": "^3.758.0",
+    "@aws-sdk/lib-dynamodb": "^3.758.0",
+    "cors": "^2.8.5",
+    "dotenv": "^16.4.7",
+    "express": "^4.21.2",
+    "uuid": "^11.1.0"
+  }
 }

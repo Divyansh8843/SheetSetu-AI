@@ -1,0 +1,14 @@
+**/node_modules/**
+**/.venv*/**
+**/.venv-sam/**
+**/__pycache__/**
+**/*.pyc
+**/.env
+**/.env.*
+**/data/hindi-parse-report.json
+**/.aws-sam/**
+**/package-lock.json
+**/backend/.env
+**/backend/.env.*
+**/backend/data/hindi-parse-report.json
+**/backend/data/hindi-parse-report.json

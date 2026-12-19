@@ -1,0 +1,218 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+Description: SheetSetu AI — Day 1 foundation (Cognito, DynamoDB, API Lambda)
+
+Globals:
+  Function:
+    Timeout: 30
+    Runtime: nodejs20.x
+    MemorySize: 256
+    Environment:
+      Variables:
+        USE_MEMORY_STORE: 'false'
+        DYNAMODB_USERS_TABLE: !Ref UsersTable
+        DYNAMODB_ORGS_TABLE: !Ref OrgsTable
+        DYNAMODB_RESOURCES_TABLE: !Ref ResourcesTable
+        DYNAMODB_REQUESTS_TABLE: !Ref RequestsTable
+        DYNAMODB_ASSIGNMENTS_TABLE: !Ref AssignmentsTable
+
+Parameters:
+  DemoClientCallbackUrl:
+    Type: String
+    Default: http://localhost:3000/
+
+Resources:
+  # ── Cognito (roles via custom attribute custom:role) ──
+  UserPool:
+    Type: AWS::Cognito::UserPool
+    Properties:
+      UserPoolName: SheetSetuUserPool
+      AutoVerifiedAttributes: [email]
+      UsernameAttributes: [email]
+      Schema:
+        - Name: email
+          Required: true
+          Mutable: true
+        - Name: name
+          Required: true
+          Mutable: true
+        - Name: role
+          AttributeDataType: String
+          Mutable: true
+          StringAttributeConstraints:
+            MinLength: '3'
+            MaxLength: '20'
+      Policies:
+        PasswordPolicy:
+          MinimumLength: 8
+          RequireLowercase: true
+          RequireNumbers: true
+          RequireSymbols: false
+          RequireUppercase: false
+
+  UserPoolClient:
+    Type: AWS::Cognito::UserPoolClient
+    Properties:
+      ClientName: SheetSetuWebClient
+      UserPoolId: !Ref UserPool
+      GenerateSecret: false
+      ExplicitAuthFlows:
+        - ALLOW_USER_PASSWORD_AUTH
+        - ALLOW_REFRESH_TOKEN_AUTH
+        - ALLOW_USER_SRP_AUTH
+      SupportedIdentityProviders: [COGNITO]
+      CallbackURLs:
+        - !Ref DemoClientCallbackUrl
+      LogoutURLs:
+        - !Ref DemoClientCallbackUrl
+
+  # ── DynamoDB ──
+  UsersTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: SheetSetu_Users
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: id
+          AttributeType: S
+      KeySchema:
+        - AttributeName: id
+          KeyType: HASH
+
+  OrgsTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: SheetSetu_Organisations
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: id
+          AttributeType: S
+      KeySchema:
+        - AttributeName: id
+          KeyType: HASH
+
+  ResourcesTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: SheetSetu_Resources
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: id
+          AttributeType: S
+        - AttributeName: organisationId
+          AttributeType: S
+      KeySchema:
+        - AttributeName: id
+          KeyType: HASH
+      GlobalSecondaryIndexes:
+        - IndexName: organisationId-index
+          KeySchema:
+            - AttributeName: organisationId
+              KeyType: HASH
+          Projection:
+            ProjectionType: ALL
+
+  RequestsTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: SheetSetu_Requests
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: id
+          AttributeType: S
+        - AttributeName: status
+          AttributeType: S
+      KeySchema:
+        - AttributeName: id
+          KeyType: HASH
+      GlobalSecondaryIndexes:
+        - IndexName: status-index
+          KeySchema:
+            - AttributeName: status
+              KeyType: HASH
+          Projection:
+            ProjectionType: ALL
+
+  AssignmentsTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: SheetSetu_Assignments
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: id
+          AttributeType: S
+        - AttributeName: requestId
+          AttributeType: S
+      KeySchema:
+        - AttributeName: id
+          KeyType: HASH
+      GlobalSecondaryIndexes:
+        - IndexName: requestId-index
+          KeySchema:
+            - AttributeName: requestId
+              KeyType: HASH
+          Projection:
+            ProjectionType: ALL
+
+  # ── SNS notifications (Day 3 optional) ──
+  AlertsTopic:
+    Type: AWS::SNS::Topic
+    Properties:
+      TopicName: SheetSetuAlerts
+      DisplayName: SheetSetu AI Alerts
+
+  # ── API Lambda (zip of backend for Day 4 deploy; local uses Express) ──
+  ApiFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: SheetSetuApi
+      CodeUri: ../lambda-src
+      Handler: lambdas/handler.handler
+      Environment:
+        Variables:
+          USE_MEMORY_STORE: 'false'
+          DYNAMODB_USERS_TABLE: !Ref UsersTable
+          DYNAMODB_ORGS_TABLE: !Ref OrgsTable
+          DYNAMODB_RESOURCES_TABLE: !Ref ResourcesTable
+          DYNAMODB_REQUESTS_TABLE: !Ref RequestsTable
+          DYNAMODB_ASSIGNMENTS_TABLE: !Ref AssignmentsTable
+          SNS_TOPIC_ARN: !Ref AlertsTopic
+          BEDROCK_ENABLED: 'false'
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref UsersTable
+        - DynamoDBCrudPolicy:
+            TableName: !Ref OrgsTable
+        - DynamoDBCrudPolicy:
+            TableName: !Ref ResourcesTable
+        - DynamoDBCrudPolicy:
+            TableName: !Ref RequestsTable
+        - DynamoDBCrudPolicy:
+            TableName: !Ref AssignmentsTable
+        - SNSPublishMessagePolicy:
+            TopicName: !GetAtt AlertsTopic.TopicName
+      Events:
+        ProxyApi:
+          Type: HttpApi
+          Properties:
+            Path: /{proxy+}
+            Method: ANY
+        RootApi:
+          Type: HttpApi
+          Properties:
+            Path: /
+            Method: ANY
+
+Outputs:
+  ApiUrl:
+    Description: API Gateway HTTP API endpoint
+    Value: !Sub 'https://${ServerlessHttpApi}.execute-api.${AWS::Region}.amazonaws.com'
+  UserPoolId:
+    Value: !Ref UserPool
+  UserPoolClientId:
+    Value: !Ref UserPoolClient
+  SnsTopicArn:
+    Value: !Ref AlertsTopic
+  Region:
+    Value: !Ref AWS::Region
+

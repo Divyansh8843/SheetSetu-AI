@@ -1,0 +1,9 @@
+# Day 3 — optional Python Strands / Bedrock path
+#   python -m venv .venv
+#   .venv\Scripts\Activate.ps1
+#   pip install -r requirements.txt
+#
+# Core Node API does not require these. Install only for Python demos:
+boto3>=1.35.0
+python-dotenv>=1.0.0
+# strands-agents>=0.1.0   # uncomment when package is available in your env

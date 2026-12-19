@@ -53,6 +53,9 @@ __pycache__/
 env/
 venv/
 .venv/
+.venv-sam/
+backend/.venv-sam/
+backend/infrastructure/.aws-sam/
 ENV/
 env.bak/
 venv.bak/

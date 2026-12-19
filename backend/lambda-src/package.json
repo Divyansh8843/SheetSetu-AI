@@ -1,0 +1,14 @@
+{
+  "name": "sheetsetu-api-lambda",
+  "version": "1.0.0",
+  "private": true,
+  "main": "lambdas/handler.js",
+  "dependencies": {
+    "@aws-sdk/client-bedrock-runtime": "^3.758.0",
+    "@aws-sdk/client-dynamodb": "^3.758.0",
+    "@aws-sdk/client-sns": "^3.758.0",
+    "@aws-sdk/lib-dynamodb": "^3.758.0",
+    "dotenv": "^16.4.7",
+    "uuid": "^11.1.0"
+  }
+}

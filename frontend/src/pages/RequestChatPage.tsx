@@ -16,7 +16,10 @@ import {
 import { useSheetSetu } from '../lib/mockApi';
 import { ITEM_LABELS, UI_COPY, URGENCY_LABELS } from '../lib/i18n';
 import { detectBestNgoMatch, extractFieldsFromMessage } from '../lib/nlpExtractor';
+import { parseMessage as liveParseMessage } from '../lib/api';
 import type { ExtractedDraft, ItemType, UrgencyLevel } from '../lib/types';
+
+const USE_LIVE_API = import.meta.env.VITE_USE_MOCK !== 'true';
 import { Button } from '../components/ui/Button';
 import { Card } from '../components/ui/Card';
 import { Badge, DemoDataBadge, UrgencyBadge } from '../components/ui/Badge';
@@ -139,9 +142,15 @@ export function RequestChatPage() {
     if (!textOverride) setInput('');
     setIsTyping(true);
 
-    const updatedDraft = extractFieldsFromMessage(trimmed, draft);
-
-    window.setTimeout(() => {
+    void (async () => {
+      let updatedDraft: ExtractedDraft;
+      try {
+        updatedDraft = USE_LIVE_API
+          ? await liveParseMessage(trimmed, draft)
+          : extractFieldsFromMessage(trimmed, draft);
+      } catch {
+        updatedDraft = extractFieldsFromMessage(trimmed, draft);
+      }
       setDraft(updatedDraft);
       const replyText = buildMissingPrompt(updatedDraft);
       setMessages((prev) => [
@@ -157,7 +166,7 @@ export function RequestChatPage() {
         },
       ]);
       setIsTyping(false);
-    }, 480);
+    })();
   };
 
   const handleConfirmRequest = async () => {

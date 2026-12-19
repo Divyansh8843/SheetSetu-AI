@@ -1,0 +1,122 @@
+{
+  "correct": 10,
+  "total": 10,
+  "scoredAt": "2026-12-18T17:37:00.656Z",
+  "rows": [
+    {
+      "n": 1,
+      "message": "हमें 40 कंबल चाहिए थटीपुर शेल्टर में",
+      "item": "blanket",
+      "quantity": 40,
+      "location": "Thatipur, Gwalior",
+      "urgency": "medium",
+      "missing_fields": [],
+      "ok": true,
+      "issues": []
+    },
+    {
+      "n": 2,
+      "message": "Please 25 jackets chahiye Lashkar night shelter ke liye urgently",
+      "item": "jacket",
+      "quantity": 25,
+      "location": "Lashkar, Gwalior",
+      "urgency": "high",
+      "missing_fields": [],
+      "ok": true,
+      "issues": []
+    },
+    {
+      "n": 3,
+      "message": "Gwalior mein 10 winter kits chahiye, log bahut thand mein hain",
+      "item": "winter_kit",
+      "quantity": 10,
+      "location": "Gwalior",
+      "urgency": "high",
+      "missing_fields": [],
+      "ok": true,
+      "issues": []
+    },
+    {
+      "n": 4,
+      "message": "30 blankets needed near Gwalior Fort area",
+      "item": "blanket",
+      "quantity": 30,
+      "location": "Gwalior Fort area",
+      "urgency": "medium",
+      "missing_fields": [],
+      "ok": true,
+      "issues": []
+    },
+    {
+      "n": 5,
+      "message": "मुझे जैकेट चाहिए",
+      "item": "jacket",
+      "quantity": null,
+      "location": null,
+      "urgency": "medium",
+      "missing_fields": [
+        "quantity",
+        "location"
+      ],
+      "ok": true,
+      "issues": []
+    },
+    {
+      "n": 6,
+      "message": "Shelter ko 50 sweater chahiye Morar mein",
+      "item": "sweater",
+      "quantity": 50,
+      "location": "Morar, Gwalior",
+      "urgency": "medium",
+      "missing_fields": [],
+      "ok": true,
+      "issues": []
+    },
+    {
+      "n": 7,
+      "message": "Urgent: 15 blankets for community centre Thatipur",
+      "item": "blanket",
+      "quantity": 15,
+      "location": "Thatipur, Gwalior",
+      "urgency": "high",
+      "missing_fields": [],
+      "ok": true,
+      "issues": []
+    },
+    {
+      "n": 8,
+      "message": "हमें 20 जैकेट और लोकेशन Thatipur",
+      "item": "jacket",
+      "quantity": 20,
+      "location": "Thatipur, Gwalior",
+      "urgency": "medium",
+      "missing_fields": [],
+      "ok": true,
+      "issues": []
+    },
+    {
+      "n": 9,
+      "message": "Need sweaters quantity 12 at Lashkar Gwalior high urgency",
+      "item": "sweater",
+      "quantity": 12,
+      "location": "Lashkar, Gwalior",
+      "urgency": "high",
+      "missing_fields": [],
+      "ok": true,
+      "issues": []
+    },
+    {
+      "n": 10,
+      "message": "40 blankets maang rahe hain lekin location nahi di",
+      "item": "blanket",
+      "quantity": 40,
+      "location": null,
+      "urgency": "medium",
+      "missing_fields": [
+        "location"
+      ],
+      "ok": true,
+      "issues": []
+    }
+  ]
+}

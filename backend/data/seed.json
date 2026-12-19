@@ -1,0 +1,202 @@
+{
+  "users": [
+    {
+      "id": "user-requester-1",
+      "name": "Shelter Seva Gwalior",
+      "role": "requester",
+      "language": "hi",
+      "contact": "+91-9000000001",
+      "verificationStatus": "verified"
+    },
+    {
+      "id": "user-ngo-1",
+      "name": "Gwalior Relief Admin",
+      "role": "ngo",
+      "language": "en",
+      "contact": "+91-9000000011",
+      "orgId": "ngo-gwalior-relief",
+      "verificationStatus": "verified"
+    },
+    {
+      "id": "user-ngo-2",
+      "name": "Shelter Aid Admin",
+      "role": "ngo",
+      "language": "hi",
+      "contact": "+91-9000000012",
+      "orgId": "ngo-shelter-aid",
+      "verificationStatus": "verified"
+    },
+    {
+      "id": "user-ngo-3",
+      "name": "City Warmth Admin",
+      "role": "ngo",
+      "language": "en",
+      "contact": "+91-9000000013",
+      "orgId": "ngo-city-warmth",
+      "verificationStatus": "verified"
+    },
+    {
+      "id": "user-vol-1",
+      "name": "Ravi Volunteer",
+      "role": "volunteer",
+      "language": "hi",
+      "contact": "+91-9000000021",
+      "verificationStatus": "verified",
+      "available": true,
+      "location": { "lat": 26.2183, "lng": 78.1828, "label": "Gwalior Fort area" }
+    },
+    {
+      "id": "user-vol-2",
+      "name": "Priya Volunteer",
+      "role": "volunteer",
+      "language": "en",
+      "contact": "+91-9000000022",
+      "verificationStatus": "verified",
+      "available": true,
+      "location": { "lat": 26.2124, "lng": 78.1772, "label": "Lashkar" }
+    },
+    {
+      "id": "user-admin-1",
+      "name": "SheetSetu Admin",
+      "role": "admin",
+      "language": "en",
+      "contact": "+91-9000000099",
+      "verificationStatus": "verified"
+    }
+  ],
+  "organisations": [
+    {
+      "id": "ngo-gwalior-relief",
+      "name": "Gwalior Relief Trust (DEMO)",
+      "registrationDetails": "DEMO-ORG-001",
+      "location": {
+        "lat": 26.2183,
+        "lng": 78.1828,
+        "label": "City Centre, Gwalior",
+        "city": "Gwalior"
+      },
+      "distanceKm": 4.0,
+      "verificationStatus": "verified",
+      "isDemo": true,
+      "contact": "+91-9000000011"
+    },
+    {
+      "id": "ngo-shelter-aid",
+      "name": "Shelter Aid Society (DEMO)",
+      "registrationDetails": "DEMO-ORG-002",
+      "location": {
+        "lat": 26.2124,
+        "lng": 78.1772,
+        "label": "Lashkar, Gwalior",
+        "city": "Gwalior"
+      },
+      "distanceKm": 2.5,
+      "verificationStatus": "verified",
+      "isDemo": true,
+      "contact": "+91-9000000012"
+    },
+    {
+      "id": "ngo-city-warmth",
+      "name": "City Warmth Foundation (DEMO)",
+      "registrationDetails": "DEMO-ORG-003",
+      "location": {
+        "lat": 26.205,
+        "lng": 78.19,
+        "label": "Padav, Gwalior",
+        "city": "Gwalior"
+      },
+      "distanceKm": 3.1,
+      "verificationStatus": "verified",
+      "isDemo": true,
+      "contact": "+91-9000000013"
+    }
+  ],
+  "resources": [
+    {
+      "id": "res-gwr-blanket",
+      "organisationId": "ngo-gwalior-relief",
+      "type": "blanket",
+      "available": 100,
+      "reserved": 0,
+      "distributed": 0,
+      "updatedAt": "2026-12-17T10:00:00.000Z"
+    },
+    {
+      "id": "res-gwr-jacket",
+      "organisationId": "ngo-gwalior-relief",
+      "type": "jacket",
+      "available": 50,
+      "reserved": 0,
+      "distributed": 0,
+      "updatedAt": "2026-12-17T10:00:00.000Z"
+    },
+    {
+      "id": "res-gwr-sweater",
+      "organisationId": "ngo-gwalior-relief",
+      "type": "sweater",
+      "available": 30,
+      "reserved": 0,
+      "distributed": 0,
+      "updatedAt": "2026-12-17T10:00:00.000Z"
+    },
+    {
+      "id": "res-gwr-kit",
+      "organisationId": "ngo-gwalior-relief",
+      "type": "winter_kit",
+      "available": 20,
+      "reserved": 0,
+      "distributed": 0,
+      "updatedAt": "2026-12-17T10:00:00.000Z"
+    },
+    {
+      "id": "res-sa-blanket",
+      "organisationId": "ngo-shelter-aid",
+      "type": "blanket",
+      "available": 30,
+      "reserved": 0,
+      "distributed": 0,
+      "updatedAt": "2026-12-17T10:00:00.000Z"
+    },
+    {
+      "id": "res-sa-jacket",
+      "organisationId": "ngo-shelter-aid",
+      "type": "jacket",
+      "available": 25,
+      "reserved": 0,
+      "distributed": 0,
+      "updatedAt": "2026-12-17T10:00:00.000Z"
+    },
+    {
+      "id": "res-cw-blanket",
+      "organisationId": "ngo-city-warmth",
+      "type": "blanket",
+      "available": 60,
+      "reserved": 0,
+      "distributed": 0,
+      "updatedAt": "2026-12-17T10:00:00.000Z"
+    },
+    {
+      "id": "res-cw-sweater",
+      "organisationId": "ngo-city-warmth",
+      "type": "sweater",
+      "available": 15,
+      "reserved": 0,
+      "distributed": 0,
+      "updatedAt": "2026-12-17T10:00:00.000Z"
+    }
+  ],
+  "requests": [],
+  "assignments": [],
+  "hindiTestMessages": [
+    "हमें 40 कंबल चाहिए थटीपुर शेल्टर में",
+    "Please 25 jackets chahiye Lashkar night shelter ke liye urgently",
+    "Gwalior mein 10 winter kits chahiye, log bahut thand mein hain",
+    "30 blankets needed near Gwalior Fort area",
+    "मुझे जैकेट चाहिए",
+    "Shelter ko 50 sweater chahiye Morar mein",
+    "Urgent: 15 blankets for community centre Thatipur",
+    "हमें 20 जैकेट और लोकेशन Thatipur",
+    "Need sweaters quantity 12 at Lashkar Gwalior high urgency",
+    "40 blankets maang rahe hain lekin location nahi di"
+  ]
+}
