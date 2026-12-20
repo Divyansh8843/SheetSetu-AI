@@ -5,6 +5,8 @@ import {
   getCurrentUser,
   signIn,
   signOut,
+  signUp,
+  confirmSignUp,
 } from 'aws-amplify/auth';
 import type { UserRole } from './types';
 
@@ -172,6 +174,44 @@ export async function signInUser(username: string, password: string): Promise<Si
   } catch (err) {
     throw normalizeAuthError(err);
   }
+}
+
+export interface SignUpOutcome {
+  status: 'CONFIRM' | 'DONE';
+  username: string;
+}
+
+export async function signUpUser(
+  email: string,
+  password: string,
+  role: UserRole
+): Promise<SignUpOutcome> {
+  if (!ensureConfigured()) {
+    throw new Error('Cognito is not configured');
+  }
+
+  const result = await signUp({
+    username: email.trim(),
+    password,
+    options: {
+      userAttributes: {
+        email: email.trim(),
+        'custom:role': role,
+      },
+    },
+  });
+
+  if (result.isSignUpComplete) {
+    return { status: 'DONE', username: email.trim() };
+  }
+  return { status: 'CONFIRM', username: email.trim() };
+}
+
+export async function confirmSignUpUser(email: string, code: string): Promise<void> {
+  if (!ensureConfigured()) {
+    throw new Error('Cognito is not configured');
+  }
+  await confirmSignUp({ username: email.trim(), confirmationCode: code.trim() });
 }
 
 export async function confirmNewPassword(newPassword: string): Promise<AuthSessionInfo> {

@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { Link } from 'react-router-dom';
 import { useNavigate } from 'react-router-dom';
 import { AlertCircle, Eye, EyeOff, KeyRound, Lock, ShieldCheck, User } from 'lucide-react';
 import { useAuth } from '../lib/AuthContext';
@@ -68,6 +69,7 @@ export function LoginPage() {
 
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
+  const [selectedRole, setSelectedRole] = useState<UserRole>('requester');
   const [showPassword, setShowPassword] = useState(false);
 
   const [needsNewPassword, setNeedsNewPassword] = useState(false);
@@ -162,6 +164,34 @@ export function LoginPage() {
 
         {!needsNewPassword ? (
           <form onSubmit={handleSignInSubmit} className="space-y-4">
+            <div>
+              <label htmlFor="login-role" className="block text-xs font-semibold text-slate-700 mb-1.5">
+                Test role
+              </label>
+              <select
+                id="login-role"
+                value={selectedRole}
+                onChange={(event) => {
+                  const role = event.target.value as UserRole;
+                  setSelectedRole(role);
+                  const accounts: Record<UserRole, string> = {
+                    requester: 'requester@example.com',
+                    ngo: 'ngo@example.com',
+                    volunteer: 'volunteer@example.com',
+                    admin: 'admin@example.com',
+                  };
+                  setUsername(accounts[role]);
+                  setPassword('SheetSetu!2026');
+                }}
+                className="w-full min-h-[46px] px-3.5 rounded-xl bg-slate-50 border border-slate-300 text-sm text-[#0B1F3A]"
+              >
+                <option value="requester">Requester — requester@example.com</option>
+                <option value="ngo">NGO — ngo@example.com</option>
+                <option value="volunteer">Volunteer — volunteer@example.com</option>
+                <option value="admin">Admin — admin@example.com</option>
+              </select>
+              <p className="mt-1.5 text-xs text-slate-500">Password: SheetSetu!2026</p>
+            </div>
             <div>
               <label
                 htmlFor="login-username"
@@ -294,6 +324,9 @@ export function LoginPage() {
           </form>
         )}
 
+        <p className="text-center text-sm text-slate-600">
+          New to SheetSetu? <Link to="/signup" className="font-semibold text-[#2563EB]">Create account</Link>
+        </p>
       </Card>
     </div>
   );

@@ -19,6 +19,7 @@ import { VolunteerBoardPage } from './pages/VolunteerBoardPage';
 import { StatusTrackerPage } from './pages/StatusTrackerPage';
 import { AdminPage } from './pages/AdminPage';
 import { LoginPage } from './pages/LoginPage';
+import { SignupPage } from './pages/SignupPage';
 
 const ROLE_HOME_ROUTE: Record<UserRole, string> = {
   requester: '/request',
@@ -92,6 +93,7 @@ export default function App() {
             <Routes>
               <Route path="/" element={<HomePage />} />
               <Route path="/login" element={<LoginPage />} />
+              <Route path="/signup" element={<SignupPage />} />
               <Route
                 path="/request"
                 element={
