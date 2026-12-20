@@ -76,6 +76,43 @@
   animation: fade-slide-up 0.22s cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
+html[data-theme='dark'] {
+  background-color: #0B1220;
+  color: #E5EDF7;
+}
+
+html[data-theme='dark'] body,
+html[data-theme='dark'] #root {
+  background: #0B1220;
+}
+
+html[data-theme='dark'] .bg-\[\#F2F7FC\] {
+  background-color: #0B1220;
+}
+
+html[data-theme='dark'] .bg-white {
+  background-color: #111C2E;
+}
+
+html[data-theme='dark'] .text-\[\#0B1F3A\] {
+  color: #E5EDF7;
+}
+
+html[data-theme='dark'] .text-slate-600,
+html[data-theme='dark'] .text-slate-500 {
+  color: #A9B4C4;
+}
+
+html[data-theme='dark'] .border-slate-200,
+html[data-theme='dark'] .border-slate-100 {
+  border-color: #263650;
+}
+
+html[data-theme='dark'] .bg-slate-50,
+html[data-theme='dark'] .bg-slate-100 {
+  background-color: #17243A;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .timeline-active-pulse,
   .animate-fade-slide-up {

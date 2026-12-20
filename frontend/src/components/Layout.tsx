@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { Globe, LogIn, LogOut, Menu, PhoneCall, ShieldCheck, User, X } from 'lucide-react';
+import { Globe, LogIn, LogOut, Menu, Moon, PhoneCall, ShieldCheck, Sun, User, X } from 'lucide-react';
 import { useSheetSetu } from '../lib/mockApi';
 import { useAuth } from '../lib/AuthContext';
 import { UI_COPY } from '../lib/i18n';
@@ -13,12 +13,24 @@ interface NavLinkItem {
 
 export function Layout({ children }: { children: React.ReactNode }) {
   const { role, setRole, language, setLanguage, requests } = useSheetSetu();
-  const { user, isConfigured, demoMode, signOut } = useAuth();
+  const { user, isConfigured, demoMode, signOut, profile } = useAuth();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [profileMenuOpen, setProfileMenuOpen] = useState(false);
+  const [theme, setTheme] = useState<'light' | 'dark'>(() => {
+    const saved = window.localStorage.getItem('sheetsetu_theme');
+    if (saved === 'dark' || saved === 'light') return saved;
+    return 'light';
+  });
   const location = useLocation();
   const navigate = useNavigate();
 
   const isSignedInCognito = isConfigured && Boolean(user) && !demoMode;
+
+  const toggleTheme = () => {
+    const nextTheme = theme === 'light' ? 'dark' : 'light';
+    setTheme(nextTheme);
+    window.localStorage.setItem('sheetsetu_theme', nextTheme);
+  };
 
   const handleSignOut = async () => {
     setMobileMenuOpen(false);
@@ -64,6 +76,10 @@ export function Layout({ children }: { children: React.ReactNode }) {
   ];
 
   const links = isSignedInCognito && user ? navLinksByRole[role] : preLoginLinks;
+
+  React.useEffect(() => {
+    document.documentElement.dataset.theme = theme;
+  }, [theme]);
 
   const isActive = (to: string) => {
     if (to === '/') return location.pathname === '/';
@@ -125,11 +141,34 @@ export function Layout({ children }: { children: React.ReactNode }) {
           {/* Zone 3: Role Switcher (or Signed-in user) + EN/Hindi toggle + mobile menu button */}
           <div className="flex items-center gap-2 sm:gap-3 shrink-0">
             {isSignedInCognito && user ? (
-              <div className="hidden sm:flex items-center gap-2">
-                <span className="inline-flex items-center gap-1.5 px-3 py-1.5 min-h-[38px] rounded-xl bg-white/10 border border-white/20 text-xs font-semibold text-white">
-                  <User className="w-3.5 h-3.5 text-[#F59E0B]" aria-hidden="true" />
-                  <span className="max-w-[160px] truncate">{user.username}</span>
-                </span>
+              <div className="hidden sm:flex items-center gap-2 relative">
+                <button
+                  type="button"
+                  onClick={() => setProfileMenuOpen((value) => !value)}
+                  className="w-[38px] h-[38px] rounded-full bg-[#2563EB] border-2 border-white/30 text-white flex items-center justify-center overflow-hidden font-bold shadow"
+                  aria-label="Open profile menu"
+                >
+                  {profile.image ? (
+                    <img src={profile.image} alt="Profile" className="w-full h-full object-cover" />
+                  ) : (
+                    <User className="w-4 h-4" aria-hidden="true" />
+                  )}
+                </button>
+                {profileMenuOpen && (
+                  <div className="absolute right-0 top-12 w-56 rounded-xl bg-white border border-slate-200 shadow-xl p-2 text-[#0B1F3A] z-50">
+                    <div className="px-3 py-2 border-b border-slate-100">
+                      <p className="text-xs text-slate-500">Signed in as</p>
+                      <p className="text-sm font-bold truncate">{user.username}</p>
+                      <p className="mt-1 text-xs font-semibold text-[#2563EB]">{role.toUpperCase()}</p>
+                    </div>
+                    <Link to="/profile" onClick={() => setProfileMenuOpen(false)} className="mt-1 flex items-center gap-2 px-3 py-2 rounded-lg text-sm font-semibold hover:bg-slate-100">
+                      <User className="w-4 h-4" /> Profile
+                    </Link>
+                    <button type="button" onClick={handleSignOut} className="w-full flex items-center gap-2 px-3 py-2 rounded-lg text-sm font-semibold text-red-700 hover:bg-red-50">
+                      <LogOut className="w-4 h-4" /> Sign out
+                    </button>
+                  </div>
+                )}
                 <button
                   type="button"
                   onClick={handleSignOut}
@@ -153,6 +192,15 @@ export function Layout({ children }: { children: React.ReactNode }) {
               </div>
             )}
 
+            <button
+              type="button"
+              onClick={toggleTheme}
+              aria-label={theme === 'light' ? 'Switch to dark theme' : 'Switch to light theme'}
+              title={theme === 'light' ? 'Dark theme' : 'Light theme'}
+              className="min-w-[38px] min-h-[38px] px-2 rounded-xl bg-white/10 hover:bg-white/20 border border-white/20 text-white flex items-center justify-center"
+            >
+              {theme === 'light' ? <Moon className="w-4 h-4" /> : <Sun className="w-4 h-4" />}
+            </button>
             <button
               type="button"
               onClick={() => setLanguage(language === 'en' ? 'hi' : 'en')}
@@ -180,10 +228,14 @@ export function Layout({ children }: { children: React.ReactNode }) {
           <div className="md:hidden bg-[#0B1F3A] border-t border-white/10 px-4 py-4 space-y-4 shadow-xl">
             {isSignedInCognito && user ? (
               <div className="flex items-center justify-between gap-2 pb-2 border-b border-white/10">
-                <span className="inline-flex items-center gap-2 text-sm font-semibold text-white truncate">
-                  <User className="w-4 h-4 text-[#F59E0B] shrink-0" aria-hidden="true" />
-                  <span className="truncate">{user.username}</span>
-                </span>
+                <Link to="/profile" onClick={() => setMobileMenuOpen(false)} className="inline-flex items-center gap-2 text-sm font-semibold text-white truncate">
+                  {profile.image ? (
+                    <img src={profile.image} alt="Profile" className="w-8 h-8 rounded-full object-cover border border-white/30" />
+                  ) : (
+                    <span className="w-8 h-8 rounded-full bg-[#2563EB] flex items-center justify-center"><User className="w-4 h-4 text-white" aria-hidden="true" /></span>
+                  )}
+                  <span className="truncate">{profile.displayName || user.username}</span>
+                </Link>
                 <button
                   type="button"
                   onClick={handleSignOut}
@@ -235,17 +287,29 @@ export function Layout({ children }: { children: React.ReactNode }) {
       <main className="flex-1">{children}</main>
 
       {/* Required Global Footer */}
-      <footer className="bg-white border-t border-slate-200/80 py-5 px-4 sm:px-6 mt-12">
-        <div className="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-3 text-xs sm:text-sm text-slate-600">
-          <div className="flex items-center gap-2 font-medium text-[#0B1F3A]">
-            <PhoneCall className="w-4 h-4 text-red-600 shrink-0" aria-hidden="true" />
-            <span>{copy.footerNotice}</span>
+      <footer className="bg-[#0B1F3A] border-t border-white/10 mt-12 text-slate-300">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 py-10">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
+            <div>
+              <div className="flex items-center gap-2.5 text-white font-bold"><ShieldCheck className="w-5 h-5 text-[#F59E0B]" /> SheetSetu AI</div>
+              <p className="mt-3 text-sm leading-relaxed">A multilingual winter relief coordination network for Gwalior.</p>
+            </div>
+            <div>
+              <h2 className="text-sm font-bold text-white">Explore</h2>
+              <div className="mt-3 flex flex-col gap-2 text-sm">
+                <Link to="/#how-it-works" className="hover:text-white">How it works</Link>
+                <Link to="/#features" className="hover:text-white">Features</Link>
+                <Link to="/#get-started" className="hover:text-white">Get Started</Link>
+              </div>
+            </div>
+            <div>
+              <h2 className="text-sm font-bold text-white">Safety</h2>
+              <p className="mt-3 flex items-start gap-2 text-sm"><PhoneCall className="w-4 h-4 text-red-400 shrink-0 mt-0.5" /> {copy.footerNotice}</p>
+            </div>
           </div>
-          <div className="flex items-center gap-2 text-slate-500">
-            <ShieldCheck className="w-4 h-4 text-[#2563EB] shrink-0" aria-hidden="true" />
-            <span>{copy.aiRule}</span>
-            <span aria-hidden="true">·</span>
-            <span>{copy.demoData}</span>
+          <div className="mt-8 pt-5 border-t border-white/10 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs">
+            <span>© 2026 SheetSetu AI</span>
+            <span>{copy.aiRule} · {copy.demoData}</span>
           </div>
         </div>
       </footer>

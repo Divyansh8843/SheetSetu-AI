@@ -17,6 +17,14 @@ export interface AuthUser {
   username: string;
 }
 
+export interface ProfileDetails {
+  displayName: string;
+  email: string;
+  phone: string;
+  organization: string;
+  image: string;
+}
+
 interface AuthContextValue {
   user: AuthUser | null;
   role: UserRole;
@@ -26,6 +34,8 @@ interface AuthContextValue {
   signIn: (username: string, password: string) => Promise<SignInOutcome>;
   completeNewPassword: (newPassword: string) => Promise<AuthSessionInfo>;
   signOut: () => Promise<void>;
+  profile: ProfileDetails;
+  updateProfile: (profile: ProfileDetails) => void;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -41,6 +51,22 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [role, setRole] = useState<UserRole>('requester');
   const [isLoading, setIsLoading] = useState<boolean>(isConfigured);
   const [demoMode, setDemoMode] = useState<boolean>(false);
+  const [profile, setProfile] = useState<ProfileDetails>(() => {
+    const fallbackEmail = 'test@sheetsetu.local';
+    try {
+      const saved = window.localStorage.getItem('sheetsetu_profile');
+      if (saved) return JSON.parse(saved) as ProfileDetails;
+    } catch {
+      // Keep an in-memory profile if storage is unavailable.
+    }
+    return {
+      displayName: 'SheetSetu User',
+      email: fallbackEmail,
+      phone: '',
+      organization: '',
+      image: '',
+    };
+  });
 
   const refreshTimerRef = useRef<number | null>(null);
 
@@ -75,9 +101,31 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     [clearRefreshTimer, isConfigured, setAppRole]
   );
 
+  const updateProfile = useCallback((nextProfile: ProfileDetails) => {
+    setProfile(nextProfile);
+    try {
+      window.localStorage.setItem('sheetsetu_profile', JSON.stringify(nextProfile));
+    } catch {
+      // Profile remains available for the current session.
+    }
+  }, []);
+
   const applyAuthenticatedSession = useCallback(
     (session: AuthSessionInfo) => {
       setUser({ username: session.username });
+      setProfile((current) => {
+        const claimedEmail = session.email?.trim() || '';
+        const looksLikeEmail = claimedEmail.includes('@');
+        const next = looksLikeEmail
+          ? { ...current, email: claimedEmail }
+          : current;
+        try {
+          window.localStorage.setItem('sheetsetu_profile', JSON.stringify(next));
+        } catch {
+          // Profile remains available for the current session.
+        }
+        return next;
+      });
       setRole(session.role);
       setAppRole(session.role);
       setDemoMode(false);
@@ -161,6 +209,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         signIn,
         completeNewPassword,
         signOut,
+        profile,
+        updateProfile,
       }}
     >
       {children}

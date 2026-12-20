@@ -20,6 +20,7 @@ import { StatusTrackerPage } from './pages/StatusTrackerPage';
 import { AdminPage } from './pages/AdminPage';
 import { LoginPage } from './pages/LoginPage';
 import { SignupPage } from './pages/SignupPage';
+import { ProfilePage } from './pages/ProfilePage';
 
 const ROLE_HOME_ROUTE: Record<UserRole, string> = {
   requester: '/request',
@@ -94,6 +95,14 @@ export default function App() {
               <Route path="/" element={<HomePage />} />
               <Route path="/login" element={<LoginPage />} />
               <Route path="/signup" element={<SignupPage />} />
+              <Route
+                path="/profile"
+                element={
+                  <ProtectedRoute allowedRoles={['requester', 'ngo', 'volunteer', 'admin']}>
+                    <ProfilePage />
+                  </ProtectedRoute>
+                }
+              />
               <Route
                 path="/request"
                 element={

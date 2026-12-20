@@ -68,6 +68,7 @@ export function mapGroupsToRole(groups: unknown, customRole?: unknown): UserRole
 
 export interface AuthSessionInfo {
   username: string;
+  email: string;
   role: UserRole;
   idToken: string | null;
   expiresAtMs: number | null;
@@ -104,23 +105,25 @@ function normalizeAuthError(err: unknown): Error {
 
 export async function getIdTokenAndRole(forceRefresh = false): Promise<{
   idToken: string | null;
+  email: string;
   role: UserRole;
   expiresAtMs: number | null;
 }> {
   if (!ensureConfigured()) {
-    return { idToken: null, role: 'requester', expiresAtMs: null };
+    return { idToken: null, email: '', role: 'requester', expiresAtMs: null };
   }
   const session = await fetchAuthSession({ forceRefresh });
   const rawToken = session.tokens?.idToken;
   const idToken = rawToken ? rawToken.toString() : null;
   const payload = rawToken?.payload as Record<string, unknown> | undefined;
+  const email = typeof payload?.email === 'string' ? payload.email : '';
   const role = mapGroupsToRole(
     payload?.['cognito:groups'],
     payload?.['custom:role']
   );
   const expSec = typeof payload?.exp === 'number' ? payload.exp : null;
   const expiresAtMs = expSec !== null ? expSec * 1000 : null;
-  return { idToken, role, expiresAtMs };
+  return { idToken, email, role, expiresAtMs };
 }
 
 export async function getCurrentSession(): Promise<AuthSessionInfo | null> {
@@ -129,12 +132,13 @@ export async function getCurrentSession(): Promise<AuthSessionInfo | null> {
   }
   try {
     const current = await getCurrentUser();
-    const { idToken, role, expiresAtMs } = await getIdTokenAndRole(false);
+    const { idToken, email, role, expiresAtMs } = await getIdTokenAndRole(false);
     if (!idToken) {
       return null;
     }
     return {
       username: current.username,
+      email,
       role,
       idToken,
       expiresAtMs,
@@ -156,10 +160,11 @@ export async function signInUser(username: string, password: string): Promise<Si
 
     if (result.isSignedIn) {
       const current = await getCurrentUser();
-      const { idToken, role, expiresAtMs } = await getIdTokenAndRole(false);
+      const { idToken, email, role, expiresAtMs } = await getIdTokenAndRole(false);
       return {
         status: 'SIGNED_IN',
         username: current.username,
+        email,
         role,
         idToken,
         expiresAtMs,
@@ -230,9 +235,10 @@ export async function confirmNewPassword(newPassword: string): Promise<AuthSessi
       );
     }
     const current = await getCurrentUser();
-    const { idToken, role, expiresAtMs } = await getIdTokenAndRole(false);
+    const { idToken, email, role, expiresAtMs } = await getIdTokenAndRole(false);
     return {
       username: current.username,
+      email,
       role,
       idToken,
       expiresAtMs,
