@@ -70,6 +70,7 @@ export function RequestChatPage() {
   const [requesterName, setRequesterName] = useState('Shelter Coordinator');
 
   const bottomRef = useRef<HTMLDivElement | null>(null);
+  const confirmLockRef = useRef(false);
 
   useEffect(() => {
     setRole('requester');
@@ -166,7 +167,8 @@ export function RequestChatPage() {
   };
 
   const handleConfirmRequest = async () => {
-    if (!isDraftComplete || isConfirming) return;
+    if (!isDraftComplete || isConfirming || confirmLockRef.current) return;
+    confirmLockRef.current = true;
     setIsConfirming(true);
     try {
       const created = await submitNewRequest({
@@ -198,6 +200,7 @@ export function RequestChatPage() {
         },
       ]);
     } finally {
+      confirmLockRef.current = false;
       setIsConfirming(false);
     }
   };
@@ -420,6 +423,7 @@ export function RequestChatPage() {
                     <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 pt-1">
                       <Button
                         variant="primary"
+                        disabled={isConfirming}
                         loading={isConfirming}
                         onClick={handleConfirmRequest}
                       >

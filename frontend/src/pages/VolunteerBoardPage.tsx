@@ -33,7 +33,15 @@ export function VolunteerBoardPage() {
     setRole,
   } = useSheetSetu();
 
-  const [busyTaskId, setBusyTaskId] = useState<string | null>(null);
+  const [busyTaskIds, setBusyTaskIds] = useState<Record<string, boolean>>({});
+  const setTaskBusy = (taskId: string, busy: boolean) => {
+    setBusyTaskIds((prev) => {
+      if (busy) return { ...prev, [taskId]: true };
+      const next = { ...prev };
+      delete next[taskId];
+      return next;
+    });
+  };
   const [raceRunning, setRaceRunning] = useState(false);
 
   useEffect(() => {
@@ -192,11 +200,15 @@ export function VolunteerBoardPage() {
                     {task.status === 'ASSIGNED' ? (
                       <Button
                         variant="primary"
-                        loading={busyTaskId === task.id}
+                        disabled={Boolean(busyTaskIds[task.id])}
+                        loading={Boolean(busyTaskIds[task.id])}
                         onClick={async () => {
-                          setBusyTaskId(task.id);
-                          await markPickedUp(task.id);
-                          setBusyTaskId(null);
+                          setTaskBusy(task.id, true);
+                          try {
+                            await markPickedUp(task.id);
+                          } finally {
+                            setTaskBusy(task.id, false);
+                          }
                         }}
                       >
                         <Truck className="w-4 h-4" aria-hidden="true" />
@@ -205,11 +217,15 @@ export function VolunteerBoardPage() {
                     ) : (
                       <Button
                         variant="secondary"
-                        loading={busyTaskId === task.id}
+                        disabled={Boolean(busyTaskIds[task.id])}
+                        loading={Boolean(busyTaskIds[task.id])}
                         onClick={async () => {
-                          setBusyTaskId(task.id);
-                          await markDelivered(task.id);
-                          setBusyTaskId(null);
+                          setTaskBusy(task.id, true);
+                          try {
+                            await markDelivered(task.id);
+                          } finally {
+                            setTaskBusy(task.id, false);
+                          }
                         }}
                       >
                         <CheckCircle2 className="w-4 h-4" aria-hidden="true" />
@@ -303,11 +319,15 @@ export function VolunteerBoardPage() {
                   <Button
                     variant={isClaimedByOther ? 'outline' : 'primary'}
                     fullWidth
-                    loading={busyTaskId === task.id}
+                    disabled={Boolean(busyTaskIds[task.id])}
+                    loading={Boolean(busyTaskIds[task.id])}
                     onClick={async () => {
-                      setBusyTaskId(task.id);
-                      await claimTask(task.id, 'You (Volunteer)');
-                      setBusyTaskId(null);
+                      setTaskBusy(task.id, true);
+                      try {
+                        await claimTask(task.id, 'You (Volunteer)');
+                      } finally {
+                        setTaskBusy(task.id, false);
+                      }
                     }}
                   >
                     <span>{isClaimedByOther ? 'Claim Task (Taken)' : 'Claim Task'}</span>

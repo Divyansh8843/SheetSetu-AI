@@ -15,6 +15,7 @@ import { extractFieldsFromMessage } from './nlpExtractor';
 const USE_MOCK = import.meta.env.VITE_USE_MOCK === 'true';
 const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL ?? '').replace(/\/+$/, '');
 const AUTH_TOKEN_STORAGE_KEY = 'sheetsetu_auth_token';
+const REQUEST_TIMEOUT_MS = 15000;
 
 const VALID_STATUSES: RequestStatus[] = [
   'SUBMITTED',
@@ -147,17 +148,33 @@ async function apiFetch<T>(path: string, init: RequestInit = {}): Promise<T> {
     headers.set('Content-Type', 'application/json');
   }
 
+  const controller = new AbortController();
+  const timeoutId =
+    typeof window !== 'undefined'
+      ? window.setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS)
+      : setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+
   let response: Response;
   try {
     response = await fetch(`${API_BASE_URL}${path}`, {
       ...init,
       headers,
+      signal: init.signal ?? controller.signal,
     });
-  } catch {
+  } catch (err) {
+    if (err instanceof DOMException && err.name === 'AbortError') {
+      throw new ApiError(408, 'This is taking too long. Please try again');
+    }
     throw new ApiError(
       0,
       'Unable to reach SheetSetu API. Please check your connection and try again.'
     );
+  } finally {
+    if (typeof window !== 'undefined') {
+      window.clearTimeout(timeoutId);
+    } else {
+      clearTimeout(timeoutId);
+    }
   }
 
   if (response.status === 409) {

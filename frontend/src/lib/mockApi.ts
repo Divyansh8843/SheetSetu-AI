@@ -1136,10 +1136,33 @@ export function SheetSetuProvider({ children }: { children: React.ReactNode }) {
           });
           return true;
         } catch (err) {
+          try {
+            await refreshFromApi();
+          } catch {
+            // Keep error toast even if refresh fails
+          }
+          const rawMsg = err instanceof Error ? err.message : '';
+          const isTimeout = err instanceof ApiError && err.status === 408;
+          const isGenericConflict =
+            (err instanceof ApiError && err.status === 409) ||
+            /already\s*claimed/i.test(rawMsg);
+          const isStockError =
+            isGenericConflict || /stock|insufficient|available/i.test(rawMsg);
+          const hasSpecificServerMessage =
+            Boolean(rawMsg) &&
+            !/already\s*claimed/i.test(rawMsg) &&
+            !/^Request failed with status \d+$/i.test(rawMsg);
+          const description = isTimeout
+            ? 'This is taking too long. Please try again'
+            : isStockError
+              ? hasSpecificServerMessage
+                ? rawMsg
+                : 'Not enough stock for this request. Stock may have changed'
+              : rawMsg || 'Unknown error';
           addToast({
             type: 'error',
-            title: 'Approve failed',
-            description: err instanceof Error ? err.message : 'Unknown error',
+            title: isTimeout ? 'This is taking too long. Please try again' : 'Approve failed',
+            description,
           });
           return false;
         }
@@ -1173,13 +1196,28 @@ export function SheetSetuProvider({ children }: { children: React.ReactNode }) {
   const declineRequest = useCallback(
     async (requestId: string, reason?: string) => {
       if (USE_LIVE_API) {
-        await liveApi.declineRequest(requestId, reason || 'Declined by NGO');
-        await refreshFromApi();
-        addToast({
-          type: 'info',
-          title: 'Request returned to matching',
-          description: `${requestId} re-queued for another centre.`,
-        });
+        try {
+          await liveApi.declineRequest(requestId, reason || 'Declined by NGO');
+          await refreshFromApi();
+          addToast({
+            type: 'info',
+            title: 'Request returned to matching',
+            description: `${requestId} re-queued for another centre.`,
+          });
+        } catch (err) {
+          try {
+            await refreshFromApi();
+          } catch {
+            // Keep error toast even if refresh fails
+          }
+          const isTimeout = err instanceof ApiError && err.status === 408;
+          const msg = err instanceof Error ? err.message : 'Unable to reach SheetSetu API.';
+          addToast({
+            type: 'error',
+            title: isTimeout ? 'This is taking too long. Please try again' : 'Decline failed',
+            description: msg,
+          });
+        }
         return;
       }
       const result = applyDeclineRequest(requestId, reason, requests, ngos, claimLockRef.current);
@@ -1248,23 +1286,26 @@ export function SheetSetuProvider({ children }: { children: React.ReactNode }) {
           });
           return { ok: true, message: 'Claimed successfully' };
         } catch (err) {
-          const isConflict = err instanceof ApiError && err.status === 409;
-          const message = isConflict
-            ? 'Another volunteer already claimed this task'
-            : err instanceof Error
-              ? err.message
-              : 'Claim failed';
-          if (isConflict) {
-            try {
-              await refreshFromApi();
-            } catch {
-              // Keep toast feedback even if refresh fails
-            }
+          try {
+            await refreshFromApi();
+          } catch {
+            // Keep toast feedback even if refresh fails
           }
+          const isTimeout = err instanceof ApiError && err.status === 408;
+          const isConflict = err instanceof ApiError && err.status === 409;
+          const message = isTimeout
+            ? 'This is taking too long. Please try again'
+            : isConflict
+              ? 'Another volunteer already claimed this task'
+              : err instanceof Error
+                ? err.message
+                : 'Claim failed';
           addToast({
-            type: 'warning',
+            type: isConflict ? 'warning' : 'error',
             title: message,
-            description: `Task ${requestId} is no longer open for claiming.`,
+            description: isConflict
+              ? `Task ${requestId} is no longer open for claiming.`
+              : message,
           });
           return { ok: false, message };
         }
@@ -1323,10 +1364,17 @@ export function SheetSetuProvider({ children }: { children: React.ReactNode }) {
           await liveApi.updateTaskStatus(requestId, 'IN_TRANSIT');
           await refreshFromApi();
         } catch (err) {
+          try {
+            await refreshFromApi();
+          } catch {
+            // Keep error toast even if refresh fails
+          }
+          const isTimeout = err instanceof ApiError && err.status === 408;
+          const msg = err instanceof Error ? err.message : 'Unable to reach SheetSetu API.';
           addToast({
             type: 'error',
-            title: 'Could not update status',
-            description: err instanceof Error ? err.message : 'Unable to reach SheetSetu API.',
+            title: isTimeout ? 'This is taking too long. Please try again' : 'Could not update status',
+            description: msg,
           });
           return;
         }
@@ -1350,10 +1398,17 @@ export function SheetSetuProvider({ children }: { children: React.ReactNode }) {
           await refreshFromApi();
           return true;
         } catch (err) {
+          try {
+            await refreshFromApi();
+          } catch {
+            // Keep error toast even if refresh fails
+          }
+          const isTimeout = err instanceof ApiError && err.status === 408;
+          const msg = err instanceof Error ? err.message : 'Unable to reach SheetSetu API.';
           addToast({
             type: 'error',
-            title: 'Could not complete delivery',
-            description: err instanceof Error ? err.message : 'Unable to reach SheetSetu API.',
+            title: isTimeout ? 'This is taking too long. Please try again' : 'Could not complete delivery',
+            description: msg,
           });
           return false;
         }

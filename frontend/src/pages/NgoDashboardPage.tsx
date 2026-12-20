@@ -45,7 +45,15 @@ export function NgoDashboardPage() {
     item: ItemType;
     value: string;
   } | null>(null);
-  const [busyId, setBusyId] = useState<string | null>(null);
+  const [busyIds, setBusyIds] = useState<Record<string, boolean>>({});
+  const setRequestBusy = (requestId: string, busy: boolean) => {
+    setBusyIds((prev) => {
+      if (busy) return { ...prev, [requestId]: true };
+      const next = { ...prev };
+      delete next[requestId];
+      return next;
+    });
+  };
 
   useEffect(() => {
     setRole('ngo');
@@ -69,6 +77,44 @@ export function NgoDashboardPage() {
       { available: 0, reserved: 0, distributed: 0 }
     );
   }, [visibleNgos]);
+
+  const pendingStockDemand = useMemo(() => {
+    const totals: Record<string, number> = {};
+    for (const r of requests) {
+      if ((r.status === 'SUBMITTED' || r.status === 'MATCHED') && r.suggestedNgoId) {
+        const key = `${r.suggestedNgoId}:${r.item}`;
+        totals[key] = (totals[key] ?? 0) + r.quantity;
+      }
+    }
+    return totals;
+  }, [requests]);
+
+  const duplicateRequestIds = useMemo(() => {
+    const dupIds = new Set<string>();
+    const openReqs = requests.filter(
+      (r) => r.status !== 'COMPLETED' && r.status !== 'CANCELLED'
+    );
+    const TEN_MINUTES_MS = 10 * 60 * 1000;
+    for (let i = 0; i < openReqs.length; i++) {
+      for (let j = i + 1; j < openReqs.length; j++) {
+        const a = openReqs[i];
+        const b = openReqs[j];
+        if (
+          a.item === b.item &&
+          a.quantity === b.quantity &&
+          a.location.trim().toLowerCase() === b.location.trim().toLowerCase()
+        ) {
+          const tA = Date.parse(a.createdAt);
+          const tB = Date.parse(b.createdAt);
+          if (!Number.isNaN(tA) && !Number.isNaN(tB) && Math.abs(tA - tB) <= TEN_MINUTES_MS) {
+            dupIds.add(a.id);
+            dupIds.add(b.id);
+          }
+        }
+      }
+    }
+    return dupIds;
+  }, [requests]);
 
   const filteredRequests = useMemo(() => {
     return requests.filter((r) => {
@@ -382,6 +428,13 @@ export function NgoDashboardPage() {
               const available = ngo ? ngo.inventory[req.item].available : 0;
               const isPendingReview = req.status === 'SUBMITTED' || req.status === 'MATCHED';
               const hasShortage = isPendingReview && available < req.quantity;
+              const combinedPendingDemand =
+                isPendingReview && ngo
+                  ? pendingStockDemand[`${ngo.id}:${req.item}`] ?? req.quantity
+                  : 0;
+              const hasPendingCompetition =
+                isPendingReview && Boolean(ngo) && combinedPendingDemand > available;
+              const isPossibleDuplicate = duplicateRequestIds.has(req.id);
 
               return (
                 <Card key={req.id} padding="md" className="flex flex-col justify-between gap-4">
@@ -400,7 +453,12 @@ export function NgoDashboardPage() {
                         </span>
                         <span className="text-xs text-slate-500">{req.requesterName}</span>
                       </div>
-                      <div className="flex items-center gap-2">
+                      <div className="flex flex-wrap items-center gap-2">
+                        {isPossibleDuplicate && (
+                          <Badge tone="amber" icon={<AlertTriangle className="w-3.5 h-3.5" />}>
+                            Possible duplicate
+                          </Badge>
+                        )}
                         <UrgencyBadge urgency={req.urgency} language={language} />
                         <StatusBadge status={req.status} language={language} />
                       </div>
@@ -431,11 +489,18 @@ export function NgoDashboardPage() {
                         {req.aiReason}
                       </p>
 
-                      {hasShortage && (
-                        <div className="pt-1">
-                          <Badge tone="amber" icon={<AlertTriangle className="w-3.5 h-3.5" />}>
-                            Shortage: only {available} of {req.quantity} available
-                          </Badge>
+                      {(hasShortage || hasPendingCompetition) && (
+                        <div className="pt-1 flex flex-wrap items-center gap-2">
+                          {hasShortage && (
+                            <Badge tone="amber" icon={<AlertTriangle className="w-3.5 h-3.5" />}>
+                              Shortage: only {available} of {req.quantity} available
+                            </Badge>
+                          )}
+                          {hasPendingCompetition && (
+                            <span className="text-xs font-medium text-amber-800">
+                              Other pending requests also need this stock
+                            </span>
+                          )}
                         </div>
                       )}
                     </div>
@@ -455,11 +520,15 @@ export function NgoDashboardPage() {
                         <Button
                           variant="outline"
                           size="sm"
-                          disabled={busyId === req.id}
+                          disabled={Boolean(busyIds[req.id])}
+                          loading={Boolean(busyIds[req.id])}
                           onClick={async () => {
-                            setBusyId(req.id);
-                            await declineRequest(req.id);
-                            setBusyId(null);
+                            setRequestBusy(req.id, true);
+                            try {
+                              await declineRequest(req.id);
+                            } finally {
+                              setRequestBusy(req.id, false);
+                            }
                           }}
                           className="flex-1 sm:flex-initial text-red-700 border-red-200 hover:bg-red-50"
                         >
@@ -469,12 +538,15 @@ export function NgoDashboardPage() {
                         <Button
                           variant="primary"
                           size="sm"
-                          disabled={busyId === req.id || !ngo}
-                          loading={busyId === req.id}
+                          disabled={Boolean(busyIds[req.id]) || !ngo}
+                          loading={Boolean(busyIds[req.id])}
                           onClick={async () => {
-                            setBusyId(req.id);
-                            await approveRequest(req.id);
-                            setBusyId(null);
+                            setRequestBusy(req.id, true);
+                            try {
+                              await approveRequest(req.id);
+                            } finally {
+                              setRequestBusy(req.id, false);
+                            }
                           }}
                           className="flex-1 sm:flex-initial"
                         >
