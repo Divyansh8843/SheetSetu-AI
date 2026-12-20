@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { useEffect, useState } from 'react';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import {
   ArrowRight,
   Building2,
@@ -20,7 +20,16 @@ import heroImage from '../assets/images/winter_relief_warmth_1797598413091.jpg';
 export function HomePage() {
   const { setRole, language, ngos, requests, isLoading, error, retryLoad } = useSheetSetu();
   const navigate = useNavigate();
+  const location = useLocation();
   const [imgError, setImgError] = useState(false);
+
+  useEffect(() => {
+    if (!location.hash) return;
+    const section = document.querySelector(location.hash);
+    if (section) {
+      section.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  }, [location.hash]);
 
   const copy = UI_COPY[language];
 
@@ -42,7 +51,7 @@ export function HomePage() {
   return (
     <div className="pb-12">
       {/* Hero Section */}
-      <section className="hero-frost-bg text-white overflow-hidden">
+      <section id="hero" className="hero-frost-bg text-white overflow-hidden scroll-mt-20">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 py-10 sm:py-14 lg:py-16">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-stretch">
             {/* Hero Copy */}
@@ -225,7 +234,7 @@ export function HomePage() {
       </section>
 
       {/* 4-Step How It Works Strip */}
-      <section className="max-w-7xl mx-auto px-4 sm:px-6 mt-12">
+      <section id="how-it-works" className="max-w-7xl mx-auto px-4 sm:px-6 mt-12 scroll-mt-20">
         <Card padding="lg" className="bg-white">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-6">
             <h2 className="text-xl sm:text-2xl font-bold text-[#0B1F3A] tracking-tight">
@@ -255,7 +264,7 @@ export function HomePage() {
       </section>
 
       {/* Platform Features */}
-      <section className="max-w-7xl mx-auto px-4 sm:px-6 mt-12" aria-labelledby="features-heading">
+      <section id="features" className="max-w-7xl mx-auto px-4 sm:px-6 mt-12 scroll-mt-20" aria-labelledby="features-heading">
         <div className="mb-6">
           <p className="text-xs font-semibold text-[#F59E0B] tracking-wide">
             {language === 'hi' ? 'प्लेटफ़ॉर्म क्षमताएँ' : 'Platform Features'}
@@ -299,7 +308,7 @@ export function HomePage() {
       </section>
 
       {/* Get Started */}
-      <section className="max-w-7xl mx-auto px-4 sm:px-6 mt-12">
+      <section id="get-started" className="max-w-7xl mx-auto px-4 sm:px-6 mt-12 scroll-mt-20">
         <div className="bg-[#0B1F3A] text-white rounded-2xl px-6 py-8 sm:px-8 sm:py-10 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-6">
           <div>
             <p className="text-xs font-semibold text-[#F59E0B] tracking-wide">

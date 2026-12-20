@@ -7,13 +7,6 @@ import type { UserRole } from '../lib/types';
 import { Button } from '../components/ui/Button';
 import { Card } from '../components/ui/Card';
 
-const DEMO_ACCOUNTS: Record<UserRole, { email: string; password: string }> = {
-  requester: { email: 'requester@example.com', password: 'SheetSetu!2026' },
-  ngo: { email: 'ngo@example.com', password: 'SheetSetu!2026' },
-  volunteer: { email: 'volunteer@example.com', password: 'SheetSetu!2026' },
-  admin: { email: 'admin@example.com', password: 'SheetSetu!2026' },
-};
-
 const ROLE_COPY: Record<UserRole, { title: string; description: string; icon: React.ReactNode }> = {
   requester: { title: 'Requester', description: 'Submit and track relief requests.', icon: <HandHeart className="w-5 h-5" /> },
   ngo: { title: 'NGO', description: 'Approve requests and manage inventory.', icon: <Building2 className="w-5 h-5" /> },
@@ -34,12 +27,6 @@ export function SignupPage() {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
-
-  const fillDemoAccount = (role: UserRole) => {
-    setSelectedRole(role);
-    setEmail(DEMO_ACCOUNTS[role].email);
-    setPassword(DEMO_ACCOUNTS[role].password);
-  };
 
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
@@ -129,17 +116,6 @@ export function SignupPage() {
               <div className="relative">
                 <input id="signup-password" type={showPassword ? 'text' : 'password'} value={password} onChange={(event) => setPassword(event.target.value)} placeholder="Minimum 8 characters" className="w-full min-h-[46px] px-3.5 pr-11 rounded-xl bg-slate-50 border border-slate-300 text-sm text-[#0B1F3A]" />
                 <button type="button" onClick={() => setShowPassword((value) => !value)} className="absolute right-2 top-1/2 -translate-y-1/2 min-w-[36px] min-h-[36px] flex items-center justify-center" aria-label="Toggle password visibility">{showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}</button>
-              </div>
-            </div>
-
-            <div className="pt-2 border-t border-slate-200">
-              <p className="text-xs font-semibold text-slate-700 mb-2">Demo credentials by role</p>
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                {(Object.keys(DEMO_ACCOUNTS) as UserRole[]).map((role) => (
-                  <button key={role} type="button" onClick={() => fillDemoAccount(role)} className="min-h-[44px] px-2 rounded-lg border border-slate-200 text-xs font-semibold text-[#0B1F3A] hover:bg-slate-50">
-                    Use {ROLE_COPY[role].title}
-                  </button>
-                ))}
               </div>
             </div>
 

@@ -3,7 +3,7 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { Globe, LogIn, LogOut, Menu, PhoneCall, ShieldCheck, User, X } from 'lucide-react';
 import { useSheetSetu } from '../lib/mockApi';
 import { useAuth } from '../lib/AuthContext';
-import { ROLE_LABELS, UI_COPY } from '../lib/i18n';
+import { UI_COPY } from '../lib/i18n';
 import type { UserRole } from '../lib/types';
 
 interface NavLinkItem {
@@ -56,16 +56,14 @@ export function Layout({ children }: { children: React.ReactNode }) {
     ],
   };
 
-  const links = navLinksByRole[role];
+  const preLoginLinks: NavLinkItem[] = [
+    { to: '/#hero', label: language === 'hi' ? 'होम' : 'Home' },
+    { to: '/#how-it-works', label: language === 'hi' ? 'यह कैसे काम करता है' : 'How it works' },
+    { to: '/#features', label: language === 'hi' ? 'फ़ीचर्स' : 'Features' },
+    { to: '/#get-started', label: language === 'hi' ? 'शुरू करें' : 'Get Started' },
+  ];
 
-  const handleRoleChange = (nextRole: UserRole) => {
-    setRole(nextRole);
-    setMobileMenuOpen(false);
-    if (nextRole === 'requester') navigate('/request');
-    if (nextRole === 'ngo') navigate('/ngo');
-    if (nextRole === 'volunteer') navigate('/volunteer');
-    if (nextRole === 'admin') navigate('/admin');
-  };
+  const links = isSignedInCognito && user ? navLinksByRole[role] : preLoginLinks;
 
   const isActive = (to: string) => {
     if (to === '/') return location.pathname === '/';
@@ -143,28 +141,6 @@ export function Layout({ children }: { children: React.ReactNode }) {
               </div>
             ) : (
               <div className="hidden sm:flex items-center gap-2">
-                <label htmlFor="desktop-role-select" className="sr-only">
-                  Switch active role
-                </label>
-                <select
-                  id="desktop-role-select"
-                  value={role}
-                  onChange={(e) => handleRoleChange(e.target.value as UserRole)}
-                  className="min-h-[38px] px-3 py-1.5 text-xs font-semibold rounded-xl bg-white/10 text-white border border-white/20 hover:bg-white/15 cursor-pointer"
-                >
-                  <option value="requester" className="text-[#0B1F3A]">
-                    {ROLE_LABELS[language].requester}
-                  </option>
-                  <option value="ngo" className="text-[#0B1F3A]">
-                    {ROLE_LABELS[language].ngo}
-                  </option>
-                  <option value="volunteer" className="text-[#0B1F3A]">
-                    {ROLE_LABELS[language].volunteer}
-                  </option>
-                  <option value="admin" className="text-[#0B1F3A]">
-                    {ROLE_LABELS[language].admin}
-                  </option>
-                </select>
                 {isConfigured && (
                   <Link
                     to="/login"
@@ -219,31 +195,6 @@ export function Layout({ children }: { children: React.ReactNode }) {
               </div>
             ) : (
               <div className="space-y-2">
-                <label
-                  htmlFor="mobile-role-select"
-                  className="block text-xs font-medium text-slate-300 mb-1.5"
-                >
-                  {language === 'hi' ? 'भूमिका चुनें' : 'Active Role'}
-                </label>
-                <select
-                  id="mobile-role-select"
-                  value={role}
-                  onChange={(e) => handleRoleChange(e.target.value as UserRole)}
-                  className="w-full min-h-[44px] px-3 rounded-xl bg-white/10 text-white border border-white/20 text-sm font-semibold"
-                >
-                  <option value="requester" className="text-[#0B1F3A]">
-                    {ROLE_LABELS[language].requester}
-                  </option>
-                  <option value="ngo" className="text-[#0B1F3A]">
-                    {ROLE_LABELS[language].ngo}
-                  </option>
-                  <option value="volunteer" className="text-[#0B1F3A]">
-                    {ROLE_LABELS[language].volunteer}
-                  </option>
-                  <option value="admin" className="text-[#0B1F3A]">
-                    {ROLE_LABELS[language].admin}
-                  </option>
-                </select>
                 {isConfigured && (
                   <Link
                     to="/login"
