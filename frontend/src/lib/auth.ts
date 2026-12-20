@@ -184,7 +184,8 @@ export interface SignUpOutcome {
 export async function signUpUser(
   email: string,
   password: string,
-  role: UserRole
+  role: UserRole,
+  fullName: string
 ): Promise<SignUpOutcome> {
   if (!ensureConfigured()) {
     throw new Error('Cognito is not configured');
@@ -196,6 +197,7 @@ export async function signUpUser(
     options: {
       userAttributes: {
         email: email.trim(),
+        name: fullName.trim(),
         'custom:role': role,
       },
     },

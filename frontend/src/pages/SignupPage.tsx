@@ -19,6 +19,7 @@ export function SignupPage() {
   const { setRole } = useSheetSetu();
   const [selectedRole, setSelectedRole] = useState<UserRole>('requester');
   const [email, setEmail] = useState('');
+  const [fullName, setFullName] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [confirmationCode, setConfirmationCode] = useState('');
@@ -33,14 +34,14 @@ export function SignupPage() {
     setError(null);
     setSuccess(null);
 
-    if (!email.trim() || password.length < 8) {
-      setError('Enter a valid email and a password with at least 8 characters.');
+    if (!fullName.trim() || !email.trim() || password.length < 8) {
+      setError('Enter your name, a valid email, and a password with at least 8 characters.');
       return;
     }
 
     setSubmitting(true);
     try {
-      const result = await signUpUser(email, password, selectedRole);
+      const result = await signUpUser(email, password, selectedRole, fullName);
       if (result.status === 'CONFIRM') {
         setPendingEmail(result.username);
         setNeedsConfirmation(true);
@@ -107,6 +108,10 @@ export function SignupPage() {
 
         {!needsConfirmation ? (
           <form onSubmit={handleSubmit} className="space-y-4">
+            <div>
+              <label htmlFor="signup-name" className="block text-xs font-semibold text-slate-700 mb-1.5">Full name</label>
+              <input id="signup-name" type="text" value={fullName} onChange={(event) => setFullName(event.target.value)} placeholder="Enter your full name" className="w-full min-h-[46px] px-3.5 rounded-xl bg-slate-50 border border-slate-300 text-sm text-[#0B1F3A]" />
+            </div>
             <div>
               <label htmlFor="signup-email" className="block text-xs font-semibold text-slate-700 mb-1.5">Email</label>
               <input id="signup-email" type="email" value={email} onChange={(event) => setEmail(event.target.value)} placeholder="name@example.com" className="w-full min-h-[46px] px-3.5 rounded-xl bg-slate-50 border border-slate-300 text-sm text-[#0B1F3A]" />
