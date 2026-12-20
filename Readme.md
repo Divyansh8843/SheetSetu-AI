@@ -267,13 +267,14 @@ cd AWS_Winter_Hacks_Tech-Titans
 
 Create local `.env` files (never commit real credentials—`.env*` is ignored by `.gitignore`):
 
-**`frontend/.env.local`**
+**`frontend/.env`**
 
 ```env
-NEXT_PUBLIC_API_BASE_URL=http://localhost:4000
-NEXT_PUBLIC_AWS_REGION=ap-south-1
-NEXT_PUBLIC_COGNITO_USER_POOL_ID=your_user_pool_id
-NEXT_PUBLIC_COGNITO_CLIENT_ID=your_cognito_client_id
+VITE_API_BASE_URL=https://t1alj8tq43.execute-api.ap-south-1.amazonaws.com
+VITE_USE_MOCK=false
+VITE_AWS_REGION=ap-south-1
+VITE_COGNITO_USER_POOL_ID=ap-south-1_6tmeBNFp8
+VITE_COGNITO_CLIENT_ID=581rkt2dd0dfcand622iadspkt
 ```
 
 **`backend/.env`**
@@ -318,6 +319,25 @@ pip install -r requirements.txt
   <img src="https://user-images.githubusercontent.com/74038190/212284115-f47cd8ff-2ffb-4b04-b5bf-4d1c14c0247f.gif" width="1000">
 </div>
 
+## 🌐 **Live Submission Links**
+
+- **Frontend:** https://main.dyjszfbb28jve.amplifyapp.com
+- **Login:** https://main.dyjszfbb28jve.amplifyapp.com/login
+- **Signup:** https://main.dyjszfbb28jve.amplifyapp.com/signup
+- **Live API:** https://t1alj8tq43.execute-api.ap-south-1.amazonaws.com
+- **Repository:** https://github.com/Divyansh8843/AWS_Winter_Hacks_Tech-Titans
+
+### **Demo Accounts**
+
+Use password `SheetSetu!2026` privately for testing:
+
+| Role | Cognito username |
+|---|---|
+| Requester | `requester@example.com` |
+| NGO | `ngo@example.com` |
+| Volunteer | `volunteer@example.com` |
+| Admin | `admin@example.com` |
+
 ## 🧪 **Verification Checklist & Guardrails**
 
 Core edge cases verified across the vertical slice:
@@ -328,6 +348,30 @@ Core edge cases verified across the vertical slice:
 - ✅ **Mid-Route Quantity Change:** Reducing a 40-blanket delivery to 25 returns 15 blankets to `available` stock.
 - ✅ **Volunteer Cancel / NGO Decline:** Reopens the task or returns the request to matching while releasing reserved stock.
 - ✅ **Unverified Organisations & Duplicates:** Unverified NGOs are excluded from provider matches; duplicate requests are flagged for admin review.
+- ✅ **Profile:** Signed-in users can edit display name, phone, organisation, and profile image.
+- ✅ **Theme:** Light/dark preference persists across reloads.
+- ✅ **Navigation:** Pre-login links open landing sections; signed-in links follow the user's role.
+- ✅ **Signup:** Public signup collects full name, email, password, and role, then requires Cognito email verification.
+
+### **Complete 0-to-100 Test**
+
+```bash
+cd backend
+powershell -ExecutionPolicy Bypass -File scripts/submission-smoke-test.ps1
+```
+
+The smoke test validates health, live inventory, matched creation, NGO approval, volunteer claim, in-transit status, completion, and HTTP `409` duplicate-claim protection.
+
+### **Browser Test Sequence**
+
+1. Open `/`, verify Hero, How It Works, Features, Get Started, and footer.
+2. Open `/login`, select each role, and verify its role-specific dashboard redirect.
+3. Open `/signup`, select a role, submit full name/email/password, and verify the email confirmation step.
+4. Create a multilingual request in `/request`.
+5. Approve it in `/ngo` and confirm stock reservation.
+6. Claim and update it in `/volunteer`.
+7. Confirm completion and distributed stock in `/admin` and `/status`.
+8. Open `/profile`, upload an image, edit details, and switch themes.
 
 > [!IMPORTANT]
 > **Safety & Demo Notice:** Demonstration NGOs and inventory entries are clearly labelled as demo data. **SheetSetu AI is not an emergency service—for danger to life, please call `112`.** No photos or identity documents of people in need are collected, and voice audio is deleted immediately after transcription.
@@ -347,6 +391,11 @@ Core edge cases verified across the vertical slice:
 <div align="center">
   <img src="https://user-images.githubusercontent.com/74038190/212284115-f47cd8ff-2ffb-4b04-b5bf-4d1c14c0247f.gif" width="1000">
 </div>
+
+## 👥 **Team**
+
+- **Divyansh Agrawal**
+- **Vanapalli Lakshmi Sai Sri**
 
 ## 🤝 **Contributing**
 

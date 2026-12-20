@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { Globe, LogIn, LogOut, Menu, Moon, PhoneCall, ShieldCheck, Sun, User, X } from 'lucide-react';
+import { GitFork, Globe, LogIn, LogOut, Menu, Moon, PhoneCall, ShieldCheck, Sun, User, X } from 'lucide-react';
 import { useSheetSetu } from '../lib/mockApi';
 import { useAuth } from '../lib/AuthContext';
 import { UI_COPY } from '../lib/i18n';
@@ -289,22 +289,37 @@ export function Layout({ children }: { children: React.ReactNode }) {
       {/* Required Global Footer */}
       <footer className="bg-[#0B1F3A] border-t border-white/10 mt-12 text-slate-300">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 py-10">
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-8">
             <div>
               <div className="flex items-center gap-2.5 text-white font-bold"><ShieldCheck className="w-5 h-5 text-[#F59E0B]" /> SheetSetu AI</div>
               <p className="mt-3 text-sm leading-relaxed">A multilingual winter relief coordination network for Gwalior.</p>
             </div>
             <div>
-              <h2 className="text-sm font-bold text-white">Explore</h2>
+              <h2 className="text-sm font-bold text-white">Quick links</h2>
               <div className="mt-3 flex flex-col gap-2 text-sm">
+                <Link to="/#hero" className="hover:text-white">Home</Link>
                 <Link to="/#how-it-works" className="hover:text-white">How it works</Link>
                 <Link to="/#features" className="hover:text-white">Features</Link>
                 <Link to="/#get-started" className="hover:text-white">Get Started</Link>
               </div>
+              <a href="https://github.com/Divyansh8843/AWS_Winter_Hacks_Tech-Titans" target="_blank" rel="noreferrer" className="mt-4 inline-flex items-center gap-2 text-sm font-semibold text-white hover:text-[#F59E0B]">
+                <GitFork className="w-4 h-4" /> GitHub
+              </a>
             </div>
             <div>
-              <h2 className="text-sm font-bold text-white">Safety</h2>
-              <p className="mt-3 flex items-start gap-2 text-sm"><PhoneCall className="w-4 h-4 text-red-400 shrink-0 mt-0.5" /> {copy.footerNotice}</p>
+              <h2 className="text-sm font-bold text-white">Contact</h2>
+              <div className="mt-3 flex flex-col gap-2 text-sm">
+                <span>Divyansh Agrawal</span>
+                <span>Vanapalli Lakshmi Sai Sri</span>
+              </div>
+            </div>
+            <div>
+              <h2 className="text-sm font-bold text-white">Legal & safety</h2>
+              <div className="mt-3 flex flex-col gap-2 text-sm">
+                <Link to="/" className="hover:text-white">Privacy policy</Link>
+                <Link to="/" className="hover:text-white">Terms & conditions</Link>
+                <p className="flex items-start gap-2"><PhoneCall className="w-4 h-4 text-red-400 shrink-0 mt-0.5" /> {copy.footerNotice}</p>
+              </div>
             </div>
           </div>
           <div className="mt-8 pt-5 border-t border-white/10 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs">

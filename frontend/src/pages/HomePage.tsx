@@ -10,6 +10,7 @@ import {
   Truck,
 } from 'lucide-react';
 import { useSheetSetu } from '../lib/mockApi';
+import { useAuth } from '../lib/AuthContext';
 import { ITEM_LABELS, UI_COPY } from '../lib/i18n';
 import { Button } from '../components/ui/Button';
 import { Card } from '../components/ui/Card';
@@ -19,6 +20,7 @@ import heroImage from '../assets/images/winter_relief_warmth_1797598413091.jpg';
 
 export function HomePage() {
   const { setRole, language, ngos, requests, isLoading, error, retryLoad } = useSheetSetu();
+  const { isConfigured, user, role: signedInRole } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
   const [imgError, setImgError] = useState(false);
@@ -44,6 +46,18 @@ export function HomePage() {
   );
 
   const goAsRole = (targetRole: 'requester' | 'ngo' | 'volunteer', path: string) => {
+    if (isConfigured && !user) {
+      window.localStorage.setItem('sheetsetu_intended_role', targetRole);
+      setRole(targetRole);
+      navigate('/login');
+      return;
+    }
+
+    if (user && signedInRole !== targetRole && targetRole !== 'requester') {
+      navigate(signedInRole === 'admin' ? '/admin' : '/');
+      return;
+    }
+
     setRole(targetRole);
     navigate(path);
   };

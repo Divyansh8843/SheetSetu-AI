@@ -69,7 +69,11 @@ export function LoginPage() {
 
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
-  const [selectedRole, setSelectedRole] = useState<UserRole>('requester');
+  const [selectedRole, setSelectedRole] = useState<UserRole>(() => {
+    const intended = window.localStorage.getItem('sheetsetu_intended_role') as UserRole | null;
+    if (intended && ['requester', 'ngo', 'volunteer', 'admin'].includes(intended)) return intended;
+    return 'requester';
+  });
   const [showPassword, setShowPassword] = useState(false);
 
   const [needsNewPassword, setNeedsNewPassword] = useState(false);
@@ -81,6 +85,7 @@ export function LoginPage() {
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   const redirectForRole = (assignedRole: UserRole) => {
+    window.localStorage.removeItem('sheetsetu_intended_role');
     setRole(assignedRole);
     navigate(ROLE_HOME_ROUTE[assignedRole] ?? '/', { replace: true });
   };
