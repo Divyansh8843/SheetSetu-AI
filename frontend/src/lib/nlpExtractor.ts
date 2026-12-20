@@ -62,88 +62,123 @@ const KNOWN_GWALIOR_AREAS = [
   'फूल बाग',
 ];
 
-function extractLocation(text: string): string | undefined {
+function extractLocation(
+  text: string,
+  options?: { expectLocation?: boolean; hasItemOrQty?: boolean }
+): string | undefined {
+  const trimmed = text.trim();
+  if (trimmed.length < 2) return undefined;
+
   // Check explicit prepositions in English & Hinglish/Hindi
-  const prepMatch = text.match(
-    /(?:at|in|near|for|to)\s+([A-Za-z0-9\u0900-\u097F\s,'-]{3,42}?)(?:\s+(?:ke\s+liye|me|mein|par|urgent|urgently|today|tonight)\b|[.!?]|$)/i
+  const prepMatch = trimmed.match(
+    /(?:at|in|near|for|to)\s+([A-Za-z0-9\u0900-\u097F\s,'-]{2,42}?)(?:\s+(?:ke\s+liye|me|mein|par|urgent|urgently|high|medium|low|critical|immediately|today|tonight)\b|[.!?]|$)/i
   );
   if (prepMatch && prepMatch[1]) {
     const candidate = prepMatch[1]
       .replace(/\b(need|want|chahiye|blankets?|kambal|jackets?|sweaters?|kits?)\b/gi, '')
       .trim();
-    if (candidate.length >= 3) {
+    if (candidate.length >= 2) {
       return candidate;
     }
   }
 
-  const hinglishMatch = text.match(
-    /([A-Za-z0-9\u0900-\u097F\s,'-]{3,38}?)\s+(?:ke\s+liye|shelter\s+ke\s+liye|camp\s+ke\s+liye|mein|me|par)\b/i
+  const hinglishMatch = trimmed.match(
+    /([A-Za-z0-9\u0900-\u097F\s,'-]{2,38}?)\s+(?:ke\s+liye|shelter\s+ke\s+liye|camp\s+ke\s+liye|mein|me|par)\b/i
   );
   if (hinglishMatch && hinglishMatch[1]) {
     const cleaned = hinglishMatch[1]
-      .replace(
-        /^(?:hume|humko|mujhe|please|need|want|we\s+need|\d+)\s*/i,
-        ''
-      )
+      .replace(/^(?:hume|humko|mujhe|please|need|want|we\s+need|\d+)\s*/i, '')
       .replace(/\b\d+\b/g, '')
       .replace(/\b(blankets?|kambal|jackets?|sweaters?|winter\s*kits?|chahiye|chahie)\b/gi, '')
       .trim();
-    if (cleaned.length >= 3) {
+    if (cleaned.length >= 2) {
       return cleaned;
     }
   }
 
   for (const area of KNOWN_GWALIOR_AREAS) {
-    if (text.toLowerCase().includes(area.toLowerCase())) {
+    if (trimmed.toLowerCase().includes(area.toLowerCase())) {
       return area;
     }
   }
 
-  // Fallback if the user typed a short standalone location answer (when asked for location)
-  const wordCount = text.trim().split(/\s+/).length;
-  const hasItemWord = ITEM_PATTERNS.some((p) => p.regex.test(text));
-  const hasNumber = /\d+/.test(text);
-  const hasUrgencyWord = URGENCY_PATTERNS.some((u) => u.regex.test(text));
+  const hasItemWord = ITEM_PATTERNS.some((p) => p.regex.test(trimmed));
+  const hasNumber = /\d+/.test(trimmed);
+  const hasUrgencyWord = URGENCY_PATTERNS.some((u) => u.regex.test(trimmed));
+
+  // If the assistant just asked for the location, accept any reply (>= 2 chars)
+  // that doesn't contain a new item or quantity (and isn't purely an urgency word).
+  if (options?.expectLocation && !options.hasItemOrQty && !hasUrgencyWord) {
+    return trimmed;
+  }
+
+  // Fallback if the user typed a short standalone location answer
+  const wordCount = trimmed.split(/\s+/).length;
   if (wordCount >= 1 && wordCount <= 5 && !hasItemWord && !hasNumber && !hasUrgencyWord) {
-    return text.trim();
+    return trimmed;
   }
 
   return undefined;
 }
 
+export function hasExplicitUrgency(text: string): boolean {
+  return URGENCY_PATTERNS.some((pattern) => pattern.regex.test(text));
+}
+
 export function extractFieldsFromMessage(
   text: string,
-  previous: ExtractedDraft
+  previous: ExtractedDraft,
+  options?: { missingFields?: Array<keyof ExtractedDraft> }
 ): ExtractedDraft {
   const next: ExtractedDraft = { ...previous };
+  const trimmed = text.trim();
+  const expectLocation = options?.missingFields?.includes('location') ?? false;
+  const expectQuantity = options?.missingFields?.includes('quantity') ?? false;
+
+  let foundItemInMsg = false;
+  let foundQtyInMsg = false;
 
   // Extract item
   for (const pattern of ITEM_PATTERNS) {
-    if (pattern.regex.test(text)) {
+    if (pattern.regex.test(trimmed)) {
       next.item = pattern.item;
+      foundItemInMsg = true;
       break;
     }
   }
 
-  // Extract quantity (avoid grabbing 112 emergency number or street wards unless standalone)
-  const qtyMatch =
-    text.match(/(\d{1,4})\s*(?:blankets?|kambal|kammal|jackets?|sweaters?|winter\s*kits?|kits?|pcs|pieces|कंबल|जैकेट|स्वेटर|किट)?/i);
-  if (qtyMatch && qtyMatch[1]) {
-    const parsed = parseInt(qtyMatch[1], 10);
+  // Extract quantity (when expecting quantity, a standalone number is accepted; otherwise avoid grabbing unrelated numbers unless paired or reasonable)
+  if (expectQuantity && /^\d{1,4}$/.test(trimmed)) {
+    const parsed = parseInt(trimmed, 10);
     if (parsed > 0 && parsed <= 1000) {
       next.quantity = parsed;
+      foundQtyInMsg = true;
+    }
+  } else {
+    const qtyMatch = trimmed.match(
+      /(\d{1,4})\s*(?:blankets?|kambal|kammal|jackets?|sweaters?|winter\s*kits?|kits?|pcs|pieces|कंबल|जैकेट|स्वेटर|किट)?/i
+    );
+    if (qtyMatch && qtyMatch[1]) {
+      const parsed = parseInt(qtyMatch[1], 10);
+      if (parsed > 0 && parsed <= 1000) {
+        next.quantity = parsed;
+        foundQtyInMsg = true;
+      }
     }
   }
 
   // Extract location
-  const loc = extractLocation(text);
+  const loc = extractLocation(trimmed, {
+    expectLocation,
+    hasItemOrQty: foundItemInMsg || foundQtyInMsg,
+  });
   if (loc) {
     next.location = loc;
   }
 
-  // Extract urgency
+  // Extract urgency (only override if explicitly mentioned in this message)
   for (const pattern of URGENCY_PATTERNS) {
-    if (pattern.regex.test(text)) {
+    if (pattern.regex.test(trimmed)) {
       next.urgency = pattern.urgency;
       break;
     }

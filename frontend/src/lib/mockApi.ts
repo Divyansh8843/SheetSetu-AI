@@ -973,6 +973,7 @@ interface SheetSetuContextValue {
   isLoading: boolean;
   error: string | null;
   retryLoad: () => void;
+  refreshFromApi: () => Promise<void>;
   simulateErrorState: () => void;
   toasts: ToastMessage[];
   addToast: (toast: Omit<ToastMessage, 'id'>) => void;
@@ -1012,6 +1013,56 @@ export function SheetSetuProvider({ children }: { children: React.ReactNode }) {
     setNgos(inventory);
     setRequests(requestList);
   }, []);
+
+  const runWith404Retry = useCallback(
+    async <T,>(
+      requestId: string,
+      action: (targetId: string) => Promise<T>,
+      options: { isTaskAction?: boolean } = {}
+    ): Promise<T> => {
+      try {
+        return await action(requestId);
+      } catch (err) {
+        if (!(err instanceof ApiError && err.status === 404)) {
+          throw err;
+        }
+        try {
+          await refreshFromApi();
+        } catch {
+          // Ignore refresh error before retry
+        }
+        await new Promise((resolve) => window.setTimeout(resolve, 700));
+        let retryId = requestId;
+        if (options.isTaskAction) {
+          try {
+            const foundTaskId = await liveApi.findTaskIdByRequestId(requestId);
+            if (foundTaskId) {
+              retryId = foundTaskId;
+            }
+          } catch {
+            // Fall back to original requestId
+          }
+        }
+        try {
+          return await action(retryId);
+        } catch (retryErr) {
+          if (retryErr instanceof ApiError && retryErr.status === 404) {
+            try {
+              await refreshFromApi();
+            } catch {
+              // Ignore refresh error
+            }
+            throw new ApiError(
+              404,
+              'This request was not found on the server. It may have been reset. Please create it again.'
+            );
+          }
+          throw retryErr;
+        }
+      }
+    },
+    [refreshFromApi]
+  );
 
   // Initial load — live API when VITE_USE_MOCK=false, else mock delay
   useEffect(() => {
@@ -1127,7 +1178,7 @@ export function SheetSetuProvider({ children }: { children: React.ReactNode }) {
     async (requestId: string): Promise<boolean> => {
       if (USE_LIVE_API) {
         try {
-          await liveApi.approveRequest(requestId);
+          await runWith404Retry(requestId, (id) => liveApi.approveRequest(id));
           await refreshFromApi();
           addToast({
             type: 'success',
@@ -1197,7 +1248,7 @@ export function SheetSetuProvider({ children }: { children: React.ReactNode }) {
     async (requestId: string, reason?: string) => {
       if (USE_LIVE_API) {
         try {
-          await liveApi.declineRequest(requestId, reason || 'Declined by NGO');
+          await runWith404Retry(requestId, (id) => liveApi.declineRequest(id, reason || 'Declined by NGO'));
           await refreshFromApi();
           addToast({
             type: 'info',
@@ -1274,7 +1325,7 @@ export function SheetSetuProvider({ children }: { children: React.ReactNode }) {
     ): Promise<{ ok: boolean; message: string }> => {
       if (USE_LIVE_API) {
         try {
-          await liveApi.claimTask(requestId, volunteerName);
+          await runWith404Retry(requestId, (id) => liveApi.claimTask(id, volunteerName), { isTaskAction: true });
           await refreshFromApi();
           addToast({
             type: 'success',
@@ -1361,7 +1412,7 @@ export function SheetSetuProvider({ children }: { children: React.ReactNode }) {
     async (requestId: string) => {
       if (USE_LIVE_API) {
         try {
-          await liveApi.updateTaskStatus(requestId, 'IN_TRANSIT');
+          await runWith404Retry(requestId, (id) => liveApi.updateTaskStatus(id, 'IN_TRANSIT'), { isTaskAction: true });
           await refreshFromApi();
         } catch (err) {
           try {
@@ -1394,7 +1445,7 @@ export function SheetSetuProvider({ children }: { children: React.ReactNode }) {
     async (requestId: string, note: string): Promise<boolean> => {
       if (USE_LIVE_API) {
         try {
-          await liveApi.updateTaskStatus(requestId, 'COMPLETED', note);
+          await runWith404Retry(requestId, (id) => liveApi.updateTaskStatus(id, 'COMPLETED', note), { isTaskAction: true });
           await refreshFromApi();
           return true;
         } catch (err) {
@@ -1452,7 +1503,7 @@ export function SheetSetuProvider({ children }: { children: React.ReactNode }) {
     async (requestId: string, newQuantity: number): Promise<{ ok: boolean; message: string }> => {
       if (USE_LIVE_API) {
         try {
-          await liveApi.updateRequestQuantity(requestId, newQuantity);
+          await runWith404Retry(requestId, (id) => liveApi.updateRequestQuantity(id, newQuantity));
           await refreshFromApi();
           addToast({
             type: 'success',
@@ -1493,7 +1544,7 @@ export function SheetSetuProvider({ children }: { children: React.ReactNode }) {
     async (requestId: string) => {
       if (USE_LIVE_API) {
         try {
-          await liveApi.cancelRequest(requestId);
+          await runWith404Retry(requestId, (id) => liveApi.cancelRequest(id));
           await refreshFromApi();
           addToast({
             type: 'info',
@@ -1539,6 +1590,7 @@ export function SheetSetuProvider({ children }: { children: React.ReactNode }) {
         isLoading,
         error,
         retryLoad,
+        refreshFromApi,
         simulateErrorState,
         toasts,
         addToast,

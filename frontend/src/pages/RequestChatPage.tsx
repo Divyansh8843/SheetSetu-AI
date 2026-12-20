@@ -15,7 +15,7 @@ import {
 } from 'lucide-react';
 import { useSheetSetu } from '../lib/mockApi';
 import { ITEM_LABELS, UI_COPY, URGENCY_LABELS } from '../lib/i18n';
-import { detectBestNgoMatch, extractFieldsFromMessage } from '../lib/nlpExtractor';
+import { detectBestNgoMatch } from '../lib/nlpExtractor';
 import { parseMessage } from '../lib/api';
 import type { ExtractedDraft, ItemType, UrgencyLevel } from '../lib/types';
 import { Button } from '../components/ui/Button';
@@ -31,12 +31,27 @@ interface ChatMessage {
   createdRequestId?: string;
 }
 
-const QUICK_CHIPS = [
-  'Hume 40 kambal chahiye Gwalior shelter ke liye',
-  '40 blankets',
-  '25 jackets',
-  'Urgent',
-];
+function getQuickChips(draft: ExtractedDraft): string[] {
+  if (!draft.item) {
+    return ['40 blankets', '25 jackets', '30 sweaters', '20 winter kits'];
+  }
+  if (!draft.quantity) {
+    return ['10', '25', '40', '50'];
+  }
+  if (!draft.location) {
+    return ['Gwalior shelter', 'Lashkar', 'Padav', 'Railway Station'];
+  }
+  return ['Urgent', 'High', 'Medium', 'Low'];
+}
+
+function getMissingFields(draft: ExtractedDraft): Array<keyof ExtractedDraft> {
+  const missing: Array<keyof ExtractedDraft> = [];
+  if (!draft.item) missing.push('item');
+  if (!draft.quantity) missing.push('quantity');
+  if (!draft.location) missing.push('location');
+  if (!draft.urgency) missing.push('urgency');
+  return missing;
+}
 
 export function RequestChatPage() {
   const {
@@ -80,29 +95,28 @@ export function RequestChatPage() {
     bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [messages, isTyping, confirmedId]);
 
-  const isDraftComplete = Boolean(
-    draft.item && draft.quantity && draft.location && draft.urgency
-  );
+  const isDraftComplete = Boolean(draft.item && draft.quantity && draft.location);
+  const effectiveUrgency: UrgencyLevel = draft.urgency ?? 'MEDIUM';
+  const quickChips = useMemo(() => getQuickChips(draft), [draft]);
 
   const matchPreview = useMemo(() => {
-    if (!draft.item || !draft.quantity || !draft.location || !draft.urgency) return null;
+    if (!draft.item || !draft.quantity || !draft.location || ngos.length === 0) return null;
     return detectBestNgoMatch(
       {
         item: draft.item,
         quantity: draft.quantity,
         location: draft.location,
-        urgency: draft.urgency,
+        urgency: effectiveUrgency,
       },
       ngos
     );
-  }, [draft, ngos]);
+  }, [draft.item, draft.quantity, draft.location, effectiveUrgency, ngos]);
 
   const buildMissingPrompt = (next: ExtractedDraft): string => {
     const missing: string[] = [];
     if (!next.item) missing.push('what item (blankets, jackets, sweaters, or winter kits)');
     if (!next.quantity) missing.push('how many units');
     if (!next.location) missing.push('the shelter or drop-off location');
-    if (!next.urgency) missing.push('how urgent it is (Urgent, High, Medium, or Low)');
 
     if (missing.length === 0) {
       return language === 'hi'
@@ -142,12 +156,14 @@ export function RequestChatPage() {
     setIsTyping(true);
 
     void (async () => {
-      let updatedDraft: ExtractedDraft;
-      try {
-        updatedDraft = await parseMessage(trimmed, draft);
-      } catch {
-        updatedDraft = extractFieldsFromMessage(trimmed, draft);
-      }
+      const missingFields = getMissingFields(draft);
+      const parsed = await parseMessage(trimmed, draft, { missingFields });
+      const updatedDraft: ExtractedDraft = {
+        item: parsed.item ?? draft.item,
+        quantity: parsed.quantity ?? draft.quantity,
+        location: parsed.location ?? draft.location,
+        urgency: parsed.urgency ?? draft.urgency,
+      };
       setDraft(updatedDraft);
       const replyText = buildMissingPrompt(updatedDraft);
       setMessages((prev) => [
@@ -180,7 +196,7 @@ export function RequestChatPage() {
         item: draft.item!,
         quantity: draft.quantity!,
         location: draft.location!,
-        urgency: draft.urgency!,
+        urgency: effectiveUrgency,
       });
       setConfirmedId(created.id);
       setIsEditing(false);
@@ -372,7 +388,7 @@ export function RequestChatPage() {
                       Confirm your request
                     </h2>
                   </div>
-                  <UrgencyBadge urgency={draft.urgency!} language={language} />
+                  <UrgencyBadge urgency={effectiveUrgency} language={language} />
                 </div>
 
                 {!isEditing ? (
@@ -511,7 +527,7 @@ export function RequestChatPage() {
                         </label>
                         <select
                           id="edit-urg"
-                          value={draft.urgency}
+                          value={effectiveUrgency}
                           onChange={(e) =>
                             setDraft((d) => ({
                               ...d,
@@ -563,7 +579,7 @@ export function RequestChatPage() {
           {!confirmedId && (
             <div className="flex flex-wrap items-center gap-2">
               <span className="text-xs font-medium text-slate-500 mr-1">Quick replies:</span>
-              {QUICK_CHIPS.map((chip) => (
+              {quickChips.map((chip) => (
                 <button
                   key={chip}
                   type="button"

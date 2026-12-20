@@ -11,6 +11,7 @@ import {
   XCircle,
 } from 'lucide-react';
 import { useSheetSetu } from '../lib/mockApi';
+import { getRecentCreatedRequest } from '../lib/api';
 import { ITEM_LABELS, STATUS_LABELS, UI_COPY } from '../lib/i18n';
 import { Button } from '../components/ui/Button';
 import { Card } from '../components/ui/Card';
@@ -28,15 +29,41 @@ export function StatusTrackerPage() {
     isLoading,
     error,
     retryLoad,
+    refreshFromApi,
     confirmReceived,
     changeRequestQuantity,
     cancelRequest,
   } = useSheetSetu();
 
-  const request = id ? requests.find((r) => r.id === id) : requests[0];
+  const serverRequest = id ? requests.find((r) => r.id === id) : requests[0];
+  const cachedRequest = !serverRequest && id ? getRecentCreatedRequest(id) : null;
+  const request = serverRequest ?? cachedRequest;
+  const isSyncingFromCache = Boolean(!serverRequest && cachedRequest);
+
   const [qtyInput, setQtyInput] = useState<string>(request ? String(request.quantity) : '25');
   const [confirmCancelOpen, setConfirmCancelOpen] = useState(false);
   const [busyAction, setBusyAction] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!isSyncingFromCache) return;
+    let cancelled = false;
+    let attempts = 0;
+
+    const timer = window.setInterval(() => {
+      attempts += 1;
+      void refreshFromApi().catch(() => {
+        // Keep retrying up to 3 times
+      });
+      if (attempts >= 3 && !cancelled) {
+        window.clearInterval(timer);
+      }
+    }, 1000);
+
+    return () => {
+      cancelled = true;
+      window.clearInterval(timer);
+    };
+  }, [isSyncingFromCache, id, refreshFromApi]);
 
   useEffect(() => {
     if (request) {
@@ -82,11 +109,16 @@ export function StatusTrackerPage() {
       <div className="max-w-5xl mx-auto px-4 sm:px-6 py-10">
         <EmptyState
           title={`Request "${id ?? ''}" not found`}
-          description="Check the request ID or view an active relief request."
+          description="This request was not found on the server. It may have been reset, or you can create a new request."
           action={
-            <Link to={`/status/${requests[0].id}`}>
-              <Button variant="primary">View Active Request ({requests[0].id})</Button>
-            </Link>
+            <div className="flex flex-wrap items-center justify-center gap-2.5">
+              <Link to="/request">
+                <Button variant="primary">Create a request</Button>
+              </Link>
+              <Link to={`/status/${requests[0].id}`}>
+                <Button variant="outline">View Active Request ({requests[0].id})</Button>
+              </Link>
+            </div>
           }
         />
       </div>
@@ -102,8 +134,11 @@ export function StatusTrackerPage() {
     const parsed = parseInt(qtyInput, 10);
     if (Number.isNaN(parsed) || parsed < 1) return;
     setBusyAction('qty');
-    await changeRequestQuantity(request.id, parsed);
-    setBusyAction(null);
+    try {
+      await changeRequestQuantity(request.id, parsed);
+    } finally {
+      setBusyAction(null);
+    }
   };
 
   return (
@@ -124,6 +159,9 @@ export function StatusTrackerPage() {
             </h1>
             <StatusBadge status={request.status} language={language} />
             <UrgencyBadge urgency={request.urgency} language={language} />
+            {isSyncingFromCache && (
+              <span className="text-xs font-medium text-[#2563EB]">Syncing with server...</span>
+            )}
           </div>
         </div>
 

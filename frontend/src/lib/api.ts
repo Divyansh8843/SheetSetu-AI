@@ -10,12 +10,41 @@ import type {
   UrgencyLevel,
 } from './types';
 import { mockApiHandlers } from './mockApi';
-import { extractFieldsFromMessage } from './nlpExtractor';
+import { extractFieldsFromMessage, hasExplicitUrgency } from './nlpExtractor';
 
 const USE_MOCK = import.meta.env.VITE_USE_MOCK === 'true';
 const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL ?? '').replace(/\/+$/, '');
 const AUTH_TOKEN_STORAGE_KEY = 'sheetsetu_auth_token';
 const REQUEST_TIMEOUT_MS = 15000;
+
+const RECENT_CACHE_TTL_MS = 5 * 60 * 1000;
+const recentlyCreatedCache = new Map<string, { request: ReliefRequest; cachedAtMs: number }>();
+
+function pruneExpiredCache(nowMs = Date.now()): void {
+  for (const [id, entry] of recentlyCreatedCache.entries()) {
+    if (nowMs - entry.cachedAtMs > RECENT_CACHE_TTL_MS) {
+      recentlyCreatedCache.delete(id);
+    }
+  }
+}
+
+export function rememberCreatedRequest(request: ReliefRequest): void {
+  pruneExpiredCache();
+  recentlyCreatedCache.set(request.id, { request, cachedAtMs: Date.now() });
+}
+
+export function getRecentCreatedRequest(id: string): ReliefRequest | null {
+  pruneExpiredCache();
+  const entry = recentlyCreatedCache.get(id);
+  return entry ? entry.request : null;
+}
+
+export function pruneRecentCreatedCache(serverRequests: ReliefRequest[]): void {
+  pruneExpiredCache();
+  for (const req of serverRequests) {
+    recentlyCreatedCache.delete(req.id);
+  }
+}
 
 const VALID_STATUSES: RequestStatus[] = [
   'SUBMITTED',
@@ -227,16 +256,33 @@ async function runMock<T>(fn: () => Promise<T>): Promise<T> {
  */
 export async function parseMessage(
   text: string,
-  previous: ExtractedDraft = {}
+  previous: ExtractedDraft = {},
+  options?: { missingFields?: Array<keyof ExtractedDraft> }
 ): Promise<ExtractedDraft> {
+  const localMerged = extractFieldsFromMessage(text, previous, options);
   if (USE_MOCK) {
-    return extractFieldsFromMessage(text, previous);
+    return localMerged;
   }
-  const res = await apiFetch<ExtractedDraft>('/agent/parse', {
-    method: 'POST',
-    body: JSON.stringify({ text, previous }),
-  });
-  return normalizeDraft(res);
+
+  try {
+    const raw = await apiFetch<ExtractedDraft>('/agent/parse', {
+      method: 'POST',
+      body: JSON.stringify({ text, previous }),
+    });
+    const backendDraft = normalizeDraft(raw);
+    const explicitUrgency = hasExplicitUrgency(text);
+
+    return {
+      item: localMerged.item ?? backendDraft.item ?? previous.item,
+      quantity: localMerged.quantity ?? backendDraft.quantity ?? previous.quantity,
+      location: localMerged.location ?? backendDraft.location ?? previous.location,
+      urgency: explicitUrgency
+        ? (localMerged.urgency ?? backendDraft.urgency ?? previous.urgency)
+        : (previous.urgency ?? localMerged.urgency),
+    };
+  } catch {
+    return localMerged;
+  }
 }
 
 /**
@@ -252,7 +298,9 @@ export async function createRequest(input: CreateRequestInput): Promise<ReliefRe
     method: 'POST',
     body: JSON.stringify(input),
   });
-  return normalizeRequest(res);
+  const normalized = normalizeRequest(res);
+  rememberCreatedRequest(normalized);
+  return normalized;
 }
 
 /**
@@ -274,7 +322,9 @@ export async function listRequests(filter?: {
   const res = await apiFetch<ReliefRequest[]>(query ? `/requests?${query}` : '/requests', {
     method: 'GET',
   });
-  return Array.isArray(res) ? res.map(normalizeRequest) : [];
+  const list = Array.isArray(res) ? res.map(normalizeRequest) : [];
+  pruneRecentCreatedCache(list);
+  return list;
 }
 
 /**
@@ -427,4 +477,19 @@ export async function updateInventory(
     body: JSON.stringify({ ngoId, item, available }),
   });
   return normalizeNgo(res);
+}
+
+/**
+ * GET /tasks
+ * Helper to resolve a task's UUID from its `requestId` when a task endpoint returns 404.
+ */
+export async function findTaskIdByRequestId(requestId: string): Promise<string | null> {
+  if (USE_MOCK) {
+    return null;
+  }
+  const res = await apiFetch<{ tasks?: Array<{ id?: string; requestId?: string }> }>('/tasks', {
+    method: 'GET',
+  });
+  const match = res.tasks?.find((t) => t.requestId === requestId);
+  return match?.id ?? null;
 }

@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { Globe, Menu, PhoneCall, ShieldCheck, X } from 'lucide-react';
+import { Globe, LogIn, LogOut, Menu, PhoneCall, ShieldCheck, User, X } from 'lucide-react';
 import { useSheetSetu } from '../lib/mockApi';
+import { useAuth } from '../lib/AuthContext';
 import { ROLE_LABELS, UI_COPY } from '../lib/i18n';
 import type { UserRole } from '../lib/types';
 
@@ -12,9 +13,18 @@ interface NavLinkItem {
 
 export function Layout({ children }: { children: React.ReactNode }) {
   const { role, setRole, language, setLanguage, requests } = useSheetSetu();
+  const { user, isConfigured, demoMode, signOut } = useAuth();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const location = useLocation();
   const navigate = useNavigate();
+
+  const isSignedInCognito = isConfigured && Boolean(user) && !demoMode;
+
+  const handleSignOut = async () => {
+    setMobileMenuOpen(false);
+    await signOut();
+    navigate('/login');
+  };
 
   const copy = UI_COPY[language];
   const pickStatusPath = (preferredId: string) => {
@@ -114,32 +124,58 @@ export function Layout({ children }: { children: React.ReactNode }) {
             })}
           </nav>
 
-          {/* Zone 3: Role Switcher + EN/Hindi toggle + mobile menu button */}
+          {/* Zone 3: Role Switcher (or Signed-in user) + EN/Hindi toggle + mobile menu button */}
           <div className="flex items-center gap-2 sm:gap-3 shrink-0">
-            <div className="hidden sm:flex items-center">
-              <label htmlFor="desktop-role-select" className="sr-only">
-                Switch active role
-              </label>
-              <select
-                id="desktop-role-select"
-                value={role}
-                onChange={(e) => handleRoleChange(e.target.value as UserRole)}
-                className="min-h-[38px] px-3 py-1.5 text-xs font-semibold rounded-xl bg-white/10 text-white border border-white/20 hover:bg-white/15 cursor-pointer"
-              >
-                <option value="requester" className="text-[#0B1F3A]">
-                  {ROLE_LABELS[language].requester}
-                </option>
-                <option value="ngo" className="text-[#0B1F3A]">
-                  {ROLE_LABELS[language].ngo}
-                </option>
-                <option value="volunteer" className="text-[#0B1F3A]">
-                  {ROLE_LABELS[language].volunteer}
-                </option>
-                <option value="admin" className="text-[#0B1F3A]">
-                  {ROLE_LABELS[language].admin}
-                </option>
-              </select>
-            </div>
+            {isSignedInCognito && user ? (
+              <div className="hidden sm:flex items-center gap-2">
+                <span className="inline-flex items-center gap-1.5 px-3 py-1.5 min-h-[38px] rounded-xl bg-white/10 border border-white/20 text-xs font-semibold text-white">
+                  <User className="w-3.5 h-3.5 text-[#F59E0B]" aria-hidden="true" />
+                  <span className="max-w-[160px] truncate">{user.username}</span>
+                </span>
+                <button
+                  type="button"
+                  onClick={handleSignOut}
+                  className="min-h-[38px] px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 border border-white/20 text-xs font-semibold text-white inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+                >
+                  <LogOut className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>{language === 'hi' ? 'साइन आउट' : 'Sign out'}</span>
+                </button>
+              </div>
+            ) : (
+              <div className="hidden sm:flex items-center gap-2">
+                <label htmlFor="desktop-role-select" className="sr-only">
+                  Switch active role
+                </label>
+                <select
+                  id="desktop-role-select"
+                  value={role}
+                  onChange={(e) => handleRoleChange(e.target.value as UserRole)}
+                  className="min-h-[38px] px-3 py-1.5 text-xs font-semibold rounded-xl bg-white/10 text-white border border-white/20 hover:bg-white/15 cursor-pointer"
+                >
+                  <option value="requester" className="text-[#0B1F3A]">
+                    {ROLE_LABELS[language].requester}
+                  </option>
+                  <option value="ngo" className="text-[#0B1F3A]">
+                    {ROLE_LABELS[language].ngo}
+                  </option>
+                  <option value="volunteer" className="text-[#0B1F3A]">
+                    {ROLE_LABELS[language].volunteer}
+                  </option>
+                  <option value="admin" className="text-[#0B1F3A]">
+                    {ROLE_LABELS[language].admin}
+                  </option>
+                </select>
+                {isConfigured && (
+                  <Link
+                    to="/login"
+                    className="min-h-[38px] px-3 py-1.5 rounded-xl bg-[#2563EB] hover:bg-[#1D4ED8] text-xs font-semibold text-white inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors"
+                  >
+                    <LogIn className="w-3.5 h-3.5" aria-hidden="true" />
+                    <span>{language === 'hi' ? 'साइन इन' : 'Sign in'}</span>
+                  </Link>
+                )}
+              </div>
+            )}
 
             <button
               type="button"
@@ -166,33 +202,60 @@ export function Layout({ children }: { children: React.ReactNode }) {
         {/* Mobile slide-down drawer */}
         {mobileMenuOpen && (
           <div className="md:hidden bg-[#0B1F3A] border-t border-white/10 px-4 py-4 space-y-4 shadow-xl">
-            <div>
-              <label
-                htmlFor="mobile-role-select"
-                className="block text-xs font-medium text-slate-300 mb-1.5"
-              >
-                {language === 'hi' ? 'भूमिका चुनें' : 'Active Role'}
-              </label>
-              <select
-                id="mobile-role-select"
-                value={role}
-                onChange={(e) => handleRoleChange(e.target.value as UserRole)}
-                className="w-full min-h-[44px] px-3 rounded-xl bg-white/10 text-white border border-white/20 text-sm font-semibold"
-              >
-                <option value="requester" className="text-[#0B1F3A]">
-                  {ROLE_LABELS[language].requester}
-                </option>
-                <option value="ngo" className="text-[#0B1F3A]">
-                  {ROLE_LABELS[language].ngo}
-                </option>
-                <option value="volunteer" className="text-[#0B1F3A]">
-                  {ROLE_LABELS[language].volunteer}
-                </option>
-                <option value="admin" className="text-[#0B1F3A]">
-                  {ROLE_LABELS[language].admin}
-                </option>
-              </select>
-            </div>
+            {isSignedInCognito && user ? (
+              <div className="flex items-center justify-between gap-2 pb-2 border-b border-white/10">
+                <span className="inline-flex items-center gap-2 text-sm font-semibold text-white truncate">
+                  <User className="w-4 h-4 text-[#F59E0B] shrink-0" aria-hidden="true" />
+                  <span className="truncate">{user.username}</span>
+                </span>
+                <button
+                  type="button"
+                  onClick={handleSignOut}
+                  className="min-h-[40px] px-3 rounded-xl bg-white/10 hover:bg-white/20 border border-white/20 text-xs font-semibold text-white inline-flex items-center gap-1.5 shrink-0 cursor-pointer"
+                >
+                  <LogOut className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>{language === 'hi' ? 'साइन आउट' : 'Sign out'}</span>
+                </button>
+              </div>
+            ) : (
+              <div className="space-y-2">
+                <label
+                  htmlFor="mobile-role-select"
+                  className="block text-xs font-medium text-slate-300 mb-1.5"
+                >
+                  {language === 'hi' ? 'भूमिका चुनें' : 'Active Role'}
+                </label>
+                <select
+                  id="mobile-role-select"
+                  value={role}
+                  onChange={(e) => handleRoleChange(e.target.value as UserRole)}
+                  className="w-full min-h-[44px] px-3 rounded-xl bg-white/10 text-white border border-white/20 text-sm font-semibold"
+                >
+                  <option value="requester" className="text-[#0B1F3A]">
+                    {ROLE_LABELS[language].requester}
+                  </option>
+                  <option value="ngo" className="text-[#0B1F3A]">
+                    {ROLE_LABELS[language].ngo}
+                  </option>
+                  <option value="volunteer" className="text-[#0B1F3A]">
+                    {ROLE_LABELS[language].volunteer}
+                  </option>
+                  <option value="admin" className="text-[#0B1F3A]">
+                    {ROLE_LABELS[language].admin}
+                  </option>
+                </select>
+                {isConfigured && (
+                  <Link
+                    to="/login"
+                    onClick={() => setMobileMenuOpen(false)}
+                    className="w-full min-h-[44px] px-3.5 rounded-xl bg-[#2563EB] text-white flex items-center justify-center gap-2 text-sm font-semibold"
+                  >
+                    <LogIn className="w-4 h-4" aria-hidden="true" />
+                    <span>{language === 'hi' ? 'साइन इन' : 'Sign in'}</span>
+                  </Link>
+                )}
+              </div>
+            )}
 
             <nav aria-label="Mobile navigation" className="flex flex-col gap-1">
               {links.map((item) => {
