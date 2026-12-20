@@ -23,7 +23,6 @@ interface AuthContextValue {
   isLoading: boolean;
   isConfigured: boolean;
   demoMode: boolean;
-  enterDemoMode: () => void;
   signIn: (username: string, password: string) => Promise<SignInOutcome>;
   completeNewPassword: (newPassword: string) => Promise<AuthSessionInfo>;
   signOut: () => Promise<void>;
@@ -151,13 +150,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     await signOutUser();
   }, [clearRefreshTimer]);
 
-  const enterDemoMode = useCallback(() => {
-    clearRefreshTimer();
-    setAuthToken(null);
-    setUser(null);
-    setDemoMode(true);
-  }, [clearRefreshTimer]);
-
   return (
     <AuthContext.Provider
       value={{
@@ -166,7 +158,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         isLoading,
         isConfigured,
         demoMode,
-        enterDemoMode,
         signIn,
         completeNewPassword,
         signOut,

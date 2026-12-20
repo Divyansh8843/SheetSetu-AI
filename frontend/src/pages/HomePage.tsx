@@ -254,6 +254,72 @@ export function HomePage() {
         </Card>
       </section>
 
+      {/* Platform Features */}
+      <section className="max-w-7xl mx-auto px-4 sm:px-6 mt-12" aria-labelledby="features-heading">
+        <div className="mb-6">
+          <p className="text-xs font-semibold text-[#F59E0B] tracking-wide">
+            {language === 'hi' ? 'प्लेटफ़ॉर्म क्षमताएँ' : 'Platform Features'}
+          </p>
+          <h2 id="features-heading" className="mt-2 text-xl sm:text-2xl font-bold text-[#0B1F3A]">
+            {language === 'hi' ? 'हर राहत चरण में भरोसा' : 'Reliable at every relief step'}
+          </h2>
+        </div>
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          {[
+            {
+              icon: <MessageSquareHeart className="w-5 h-5" aria-hidden="true" />,
+              title: language === 'hi' ? 'बहुभाषी अनुरोध' : 'Multilingual requests',
+              text: language === 'hi' ? 'हिंदी, हिंग्लिश और अंग्रेज़ी में प्राकृतिक अनुरोध।' : 'Natural Hindi, Hinglish, and English intake.',
+            },
+            {
+              icon: <ShieldCheck className="w-5 h-5" aria-hidden="true" />,
+              title: language === 'hi' ? 'मानव अनुमोदन' : 'Human approval',
+              text: language === 'hi' ? 'AI सुझाव देता है; एनजीओ अंतिम आवंटन सत्यापित करता है।' : 'AI suggests; verified NGOs approve allocations.',
+            },
+            {
+              icon: <Truck className="w-5 h-5" aria-hidden="true" />,
+              title: language === 'hi' ? 'सुरक्षित स्वयंसेवक दावा' : 'Safe volunteer claims',
+              text: language === 'hi' ? 'एक कार्य के लिए एक ही विजेता और पारदर्शी दावा।' : 'One task, one winner, atomic claim protection.',
+            },
+            {
+              icon: <MapPin className="w-5 h-5" aria-hidden="true" />,
+              title: language === 'hi' ? 'लाइव स्थिति ट्रैकिंग' : 'Live status tracking',
+              text: language === 'hi' ? 'स्वीकृति से डिलीवरी तक हर अपडेट।' : 'Every update visible from approval to delivery.',
+            },
+          ].map((feature) => (
+            <Card key={feature.title} padding="lg" className="h-full">
+              <div className="w-10 h-10 rounded-xl bg-blue-50 border border-blue-100 text-[#2563EB] flex items-center justify-center">
+                {feature.icon}
+              </div>
+              <h3 className="mt-4 text-base font-bold text-[#0B1F3A]">{feature.title}</h3>
+              <p className="mt-2 text-sm text-slate-600 leading-relaxed">{feature.text}</p>
+            </Card>
+          ))}
+        </div>
+      </section>
+
+      {/* Get Started */}
+      <section className="max-w-7xl mx-auto px-4 sm:px-6 mt-12">
+        <div className="bg-[#0B1F3A] text-white rounded-2xl px-6 py-8 sm:px-8 sm:py-10 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-6">
+          <div>
+            <p className="text-xs font-semibold text-[#F59E0B] tracking-wide">
+              {language === 'hi' ? 'आज ही शुरू करें' : 'Get Started'}
+            </p>
+            <h2 className="mt-2 text-xl sm:text-2xl font-bold">
+              {language === 'hi' ? 'गर्म वस्तुओं की ज़रूरत या डिलीवरी में मदद करें' : 'Request warmth or help deliver it'}
+            </h2>
+          </div>
+          <div className="flex flex-col sm:flex-row gap-3">
+            <Button variant="amber" size="lg" onClick={() => goAsRole('requester', '/request')}>
+              {language === 'hi' ? 'अनुरोध करें' : 'Start a request'}
+            </Button>
+            <Button variant="outline" size="lg" className="bg-white/10 text-white border-white/25" onClick={() => goAsRole('volunteer', '/volunteer')}>
+              {language === 'hi' ? 'स्वयंसेवक बनें' : 'View volunteer board'}
+            </Button>
+          </div>
+        </div>
+      </section>
+
       {/* Live Sample Requests Preview */}
       <section className="max-w-7xl mx-auto px-4 sm:px-6 mt-12">
         <div className="flex items-center justify-between gap-4 mb-5">

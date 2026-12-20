@@ -32,8 +32,6 @@ const LOGIN_COPY = {
     hidePassword: 'Hide password',
     signInBtn: 'Sign in',
     savePasswordBtn: 'Set password & Sign in',
-    demoNote: 'Demo accounts are provided by the team',
-    demoFallbackBtn: 'Continue in demo mode (no login)',
     missingFields: 'Please enter both username and password.',
     passwordMismatch: 'New passwords do not match.',
     passwordTooShort: 'Password must be at least 8 characters.',
@@ -55,8 +53,6 @@ const LOGIN_COPY = {
     hidePassword: 'पासवर्ड छिपाएं',
     signInBtn: 'साइन इन करें',
     savePasswordBtn: 'पासवर्ड सेट करें और साइन इन करें',
-    demoNote: 'डेमो खाते टीम द्वारा प्रदान किए जाते हैं',
-    demoFallbackBtn: 'डेमो मोड में जारी रखें (बिना लॉगिन)',
     missingFields: 'कृपया उपयोगकर्ता नाम और पासवर्ड दोनों दर्ज करें।',
     passwordMismatch: 'नए पासवर्ड मेल नहीं खाते।',
     passwordTooShort: 'पासवर्ड कम से कम 8 अक्षरों का होना चाहिए।',
@@ -65,7 +61,7 @@ const LOGIN_COPY = {
 
 export function LoginPage() {
   const { language, setRole } = useSheetSetu();
-  const { signIn, completeNewPassword, enterDemoMode } = useAuth();
+  const { signIn, completeNewPassword } = useAuth();
   const navigate = useNavigate();
 
   const t = LOGIN_COPY[language];
@@ -133,11 +129,6 @@ export function LoginPage() {
     } finally {
       setSubmitting(false);
     }
-  };
-
-  const handleContinueDemo = () => {
-    enterDemoMode();
-    navigate('/', { replace: true });
   };
 
   return (
@@ -303,12 +294,6 @@ export function LoginPage() {
           </form>
         )}
 
-        <div className="pt-4 border-t border-slate-200/80 space-y-3 text-center">
-          <p className="text-xs text-slate-500">{t.demoNote}</p>
-          <Button variant="outline" size="md" fullWidth onClick={handleContinueDemo}>
-            <span>{t.demoFallbackBtn}</span>
-          </Button>
-        </div>
       </Card>
     </div>
   );

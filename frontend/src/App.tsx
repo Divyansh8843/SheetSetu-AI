@@ -37,7 +37,7 @@ function ProtectedRoute({
   const { isConfigured, demoMode, isLoading, user, role } = useAuth();
   const { language } = useSheetSetu();
 
-  // Safety fallback: if Cognito is not configured or user chose demo mode, keep open access
+  // Keep public pages open only when Cognito is not configured; authenticated mode requires login.
   if (!isConfigured || demoMode) {
     return <>{children}</>;
   }
