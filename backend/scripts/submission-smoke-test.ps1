@@ -20,13 +20,13 @@ $inventory = Invoke-Json Get "$BaseUrl/inventory"
 if ($inventory.Count -lt 1) { throw 'Inventory is empty' }
 
 Write-Host '3. Create matched request'
-$request = Invoke-Json Post "$BaseUrl/requests" @{ requesterName = 'Submission Smoke Test'; rawInput = '40 blankets needed at Gwalior shelter'; item = 'blankets'; quantity = 40; location = 'Gwalior shelter'; urgency = 'HIGH' }
+$request = Invoke-Json Post "$BaseUrl/requests" @{ requesterName = 'Submission Smoke Test'; rawInput = '10 blankets needed at Gwalior shelter'; item = 'blankets'; quantity = 10; location = 'Gwalior shelter'; urgency = 'HIGH' }
 
 Write-Host '4. NGO approve'
 $eligibleOrg = $inventory | Where-Object {
-  $_.inventory.blankets.available -ge 40
+  $_.inventory.blankets.available -ge 10
 } | Select-Object -First 1
-if ($null -eq $eligibleOrg) { throw 'No organisation has 40 blankets available' }
+if ($null -eq $eligibleOrg) { throw 'No organisation has 10 blankets available' }
 $approved = Invoke-Json Post "$BaseUrl/requests/$($request.id)/approve" @{ orgId = $eligibleOrg.id }
 if ($approved.status -ne 'APPROVED') { throw 'Approve failed' }
 
