@@ -15,6 +15,7 @@ import { Button } from '../components/ui/Button';
 import { Card } from '../components/ui/Card';
 import { DemoDataBadge, StatusBadge, UrgencyBadge } from '../components/ui/Badge';
 import { EmptyState, ErrorState, SkeletonCard } from '../components/ui/StateViews';
+import heroImage from '../assets/images/winter_relief_warmth_1797598413091.jpg';
 
 export function HomePage() {
   const { setRole, language, ngos, requests, isLoading, error, retryLoad } = useSheetSetu();
@@ -104,7 +105,7 @@ export function HomePage() {
               <div className="relative flex-1 min-h-[240px] sm:min-h-[300px] rounded-2xl overflow-hidden border border-white/15 bg-gradient-to-br from-[#132F56] to-[#0B1F3A] shadow-2xl">
                 {!imgError ? (
                   <img
-                    src="/src/assets/images/winter_relief_warmth_1797598413091.jpg"
+                    src={heroImage}
                     alt="Folded wool blankets and winter relief kits prepared inside a community distribution centre"
                     referrerPolicy="no-referrer"
                     onError={() => setImgError(true)}

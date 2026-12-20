@@ -42,13 +42,20 @@ export function getAwsRegion(): string {
   return AWS_REGION;
 }
 
-export function mapGroupsToRole(groups: unknown): UserRole {
-  if (!Array.isArray(groups) || groups.length === 0) {
-    return 'requester';
-  }
+export function mapGroupsToRole(groups: unknown, customRole?: unknown): UserRole {
   const normalized = new Set(
-    groups.map((g) => String(g).trim().toLowerCase()).filter(Boolean)
+    (Array.isArray(groups) ? groups : [])
+      .map((g) => String(g).trim().toLowerCase())
+      .filter(Boolean)
   );
+
+  const claimedRole = typeof customRole === 'string'
+    ? customRole.trim().toLowerCase()
+    : '';
+  if (['requester', 'ngo', 'volunteer', 'admin'].includes(claimedRole)) {
+    return claimedRole as UserRole;
+  }
+
   for (const candidate of ROLE_PRIORITY) {
     if (normalized.has(candidate)) {
       return candidate;
@@ -105,7 +112,10 @@ export async function getIdTokenAndRole(forceRefresh = false): Promise<{
   const rawToken = session.tokens?.idToken;
   const idToken = rawToken ? rawToken.toString() : null;
   const payload = rawToken?.payload as Record<string, unknown> | undefined;
-  const role = mapGroupsToRole(payload?.['cognito:groups']);
+  const role = mapGroupsToRole(
+    payload?.['cognito:groups'],
+    payload?.['custom:role']
+  );
   const expSec = typeof payload?.exp === 'number' ? payload.exp : null;
   const expiresAtMs = expSec !== null ? expSec * 1000 : null;
   return { idToken, role, expiresAtMs };

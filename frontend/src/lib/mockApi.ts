@@ -1094,8 +1094,23 @@ export function SheetSetuProvider({ children }: { children: React.ReactNode }) {
       }
     })();
 
+    const pollTimer = window.setInterval(() => {
+      if (document.visibilityState === 'visible') {
+        void refreshFromApi().catch(() => undefined);
+      }
+    }, 3000);
+
+    const handleVisibility = () => {
+      if (document.visibilityState === 'visible') {
+        void refreshFromApi().catch(() => undefined);
+      }
+    };
+    document.addEventListener('visibilitychange', handleVisibility);
+
     return () => {
       cancelled = true;
+      window.clearInterval(pollTimer);
+      document.removeEventListener('visibilitychange', handleVisibility);
     };
   }, [refreshFromApi]);
 

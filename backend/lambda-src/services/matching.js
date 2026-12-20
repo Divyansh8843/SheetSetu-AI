@@ -3,11 +3,11 @@
  * Partial matches surface shortage clearly (Day 2).
  */
 
-const { memoryStore } = require('./memoryStore');
+const { store } = require('./store');
 const { distanceKm } = require('./geo');
 
-function suggestMatches(request) {
-  const verifiedOrgs = memoryStore.listOrgs({ verificationStatus: 'verified' });
+async function suggestMatches(request) {
+  const verifiedOrgs = await store.listOrgs({ verificationStatus: 'verified' });
   const needed = request.quantity;
   const item = request.item;
   const reqLoc = request.location;
@@ -15,7 +15,7 @@ function suggestMatches(request) {
   const centres = [];
 
   for (const org of verifiedOrgs) {
-    const resources = memoryStore.listResources({
+    const resources = await store.listResources({
       organisationId: org.id,
       type: item,
     });

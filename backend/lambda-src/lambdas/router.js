@@ -2,11 +2,11 @@
  * Shared route table — frontend API_CONTRACT compatible.
  */
 
-const fe = require('../controllers/frontendApi');
+const fe = require('../controllers/liveFrontendApi');
 const admin = require('../controllers/adminController');
 const voice = require('../controllers/voiceController');
 const agent = require('../controllers/agentController');
-const { memoryStore } = require('../services/memoryStore');
+const { store } = require('../services/store');
 const { clearNotifications } = require('../services/notifications');
 const { ok } = require('../services/http');
 
@@ -48,11 +48,7 @@ const ROUTES = [
   {
     method: 'POST',
     pattern: '/demo/reset',
-    handler: () => {
-      memoryStore.reset();
-      clearNotifications();
-      return ok({ message: 'Seed data + notifications restored' });
-    },
+    handler: () => ok({ message: 'Reset is disabled in AWS DynamoDB mode' }, 403),
   },
 
   // Frontend contract endpoints
@@ -79,16 +75,16 @@ const ROUTES = [
   {
     method: 'GET',
     pattern: '/tasks',
-    handler: (e) => {
+    handler: async (e) => {
       const { getQuery } = require('../services/http');
       const q = getQuery(e);
-      let tasks = memoryStore.listAssignments({});
+      let tasks = await store.listAssignments({});
       if (q.status) tasks = tasks.filter((t) => t.status === q.status);
       return ok({ tasks, count: tasks.length });
     },
   },
 
-  { method: 'GET', pattern: '/admin/overview', handler: admin.adminOverview },
+  { method: 'GET', pattern: '/admin/overview', handler: fe.feAdminOverview },
   { method: 'GET', pattern: '/admin/notifications', handler: admin.adminNotifications },
   { method: 'GET', pattern: '/admin/priorities', handler: admin.adminPriorities },
 

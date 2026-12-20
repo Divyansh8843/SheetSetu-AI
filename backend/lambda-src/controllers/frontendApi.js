@@ -4,7 +4,7 @@
  */
 
 const { v4: uuidv4 } = require('uuid');
-const { memoryStore } = require('../services/memoryStore');
+const { store } = require('../services/store');
 const { suggestMatches } = require('../services/matching');
 const { parseRequestMessage } = require('../agents/parse');
 const { REQUEST_STATUS, TASK_STATUS } = require('../config/tables');
@@ -27,18 +27,20 @@ const {
   notifyDeliveryCompleted,
 } = require('../services/notifications');
 
-function buildFeOrgs() {
-  return memoryStore
-    .listOrgs({})
-    .filter((o) => o.verificationStatus === 'verified')
-    .map((o) =>
-      toFeOrg(o, memoryStore.listResources({ organisationId: o.id }))
-    );
+async function buildFeOrgs() {
+  const orgs = await store.listOrgs({});
+  const verified = orgs.filter((o) => o.verificationStatus === 'verified');
+  const enriched = [];
+  for (const org of verified) {
+    const resources = await store.listResources({ organisationId: org.id });
+    enriched.push(toFeOrg(org, resources));
+  }
+  return enriched;
 }
 
-function enrichRequest(request) {
+async function enrichRequest(request) {
   const orgId = request.matchedOrgId || request.approvedOrgId;
-  const org = orgId ? memoryStore.getOrg(orgId) : null;
+  const org = orgId ? await store.getOrg(orgId) : null;
   return toFeRequest(request, org);
 }
 
@@ -82,7 +84,7 @@ function feParse(event) {
 /**
  * POST /requests — CreateRequestInput → ReliefRequest
  */
-function feCreateRequest(event) {
+async function feCreateRequest(event) {
   const body = parseBody(event);
   const item = toInternalItem(body.item);
   const quantity = Number(body.quantity);
@@ -132,7 +134,7 @@ function feCreateRequest(event) {
     ],
   };
 
-  const match = suggestMatches(request);
+  const match = await suggestMatches(request);
   if (match.bestMatch) {
     request.status = REQUEST_STATUS.MATCHED;
     request.matchedOrgId = match.bestMatch.organisationId;
@@ -148,16 +150,17 @@ function feCreateRequest(event) {
     );
   }
 
-  memoryStore.putRequest(request);
-  return ok(enrichRequest(request), 201);
+  await store.putRequest(request);
+
+  return ok(await enrichRequest(request), 201);
 }
 
 /**
  * GET /requests?status=&ngoId=
  */
-function feListRequests(event) {
+async function feListRequests(event) {
   const q = getQuery(event);
-  let requests = memoryStore.listRequests({});
+  let requests = await store.listRequests({});
 
   if (q.status) {
     const st = toInternalStatus(q.status);
@@ -174,21 +177,23 @@ function feListRequests(event) {
     );
   }
 
-  return ok(requests.map(enrichRequest));
+  const enriched = [];
+  for (const request of requests) enriched.push(await enrichRequest(request));
+  return ok(enriched);
 }
 
 /**
  * GET /matches/:requestId
  */
-function feGetMatches(event) {
+async function feGetMatches(event) {
   const { requestId, id } = getPathParams(event);
   const rid = requestId || id;
-  const request = memoryStore.getRequest(rid);
+  const request = await store.getRequest(rid);
   if (!request) return fail(404, 'REQUEST_NOT_FOUND', { message: 'Request not found' });
 
-  const match = suggestMatches(request);
+  const match = await suggestMatches(request);
   const best = match.bestMatch;
-  const orgs = buildFeOrgs();
+  const orgs = await buildFeOrgs();
   const suggestedNgo = best
     ? orgs.find((o) => o.id === best.organisationId) || null
     : null;
@@ -209,7 +214,7 @@ function feGetMatches(event) {
 async function feApprove(event) {
   const { id } = getPathParams(event);
   const body = parseBody(event);
-  const request = memoryStore.getRequest(id);
+  const request = await store.getRequest(id);
   if (!request) return fail(404, 'REQUEST_NOT_FOUND', { message: 'Request not found' });
 
   if (
@@ -223,12 +228,12 @@ async function feApprove(event) {
   const orgId = body.orgId || request.matchedOrgId || request.suggestedNgoId;
   if (!orgId) return fail(400, 'ORG_REQUIRED', { message: 'No NGO to approve' });
 
-  const org = memoryStore.getOrg(orgId);
+  const org = await store.getOrg(orgId);
   if (!org || org.verificationStatus !== 'verified') {
     return fail(403, 'UNVERIFIED_ORGANISATION', { message: 'Unverified organisation' });
   }
 
-  const resources = memoryStore.listResources({
+  const resources = await store.listResources({
     organisationId: orgId,
     type: request.item,
   });
@@ -238,7 +243,7 @@ async function feApprove(event) {
   }
 
   const reserveQty = Math.min(request.quantity, resource.available);
-  const reservation = memoryStore.reserveStock({
+  const reservation = await store.reserveStock({
     organisationId: orgId,
     type: request.item,
     quantity: reserveQty,
@@ -259,7 +264,7 @@ async function feApprove(event) {
     REQUEST_STATUS.APPROVED,
     `Reserved ${reserveQty} ${toFeItem(request.item)} at ${org.name}`
   );
-  memoryStore.putRequest(request);
+  await store.putRequest(request);
 
   const assignment = {
     id: uuidv4(),
@@ -273,23 +278,23 @@ async function feApprove(event) {
     status: TASK_STATUS.OPEN,
     createdAt: new Date().toISOString(),
   };
-  memoryStore.putAssignment(assignment);
+  store.putAssignment(assignment);
 
   await Promise.all([
     notifyRequestApproved(request, assignment),
     notifyTaskOpen(assignment),
   ]);
 
-  return ok(enrichRequest(request));
+  return ok(await enrichRequest(request));
 }
 
 /**
  * POST /requests/:id/decline
  */
-function feDecline(event) {
+async function feDecline(event) {
   const { id } = getPathParams(event);
   const body = parseBody(event);
-  const request = memoryStore.getRequest(id);
+  const request = await store.getRequest(id);
   if (!request) return fail(404, 'REQUEST_NOT_FOUND', { message: 'Request not found' });
 
   const declinedId = request.matchedOrgId || request.suggestedNgoId;
@@ -300,7 +305,7 @@ function feDecline(event) {
   request.declineReason = body.reason || 'declined';
 
   if (request.reservedQuantity > 0 && request.approvedOrgId) {
-    memoryStore.releaseStock({
+    await store.releaseStock({
       organisationId: request.approvedOrgId,
       type: request.item,
       quantity: request.reservedQuantity,
@@ -308,10 +313,10 @@ function feDecline(event) {
     request.reservedQuantity = 0;
   }
 
-  const assignment = memoryStore.getAssignmentByRequest(request.id);
+  const assignment = await store.getAssignmentByRequest(request.id);
   if (assignment && assignment.status === TASK_STATUS.OPEN) {
     assignment.status = TASK_STATUS.CANCELLED;
-    memoryStore.putAssignment(assignment);
+    await store.putAssignment(assignment);
   }
 
   request.status = REQUEST_STATUS.MATCHED;
@@ -319,7 +324,7 @@ function feDecline(event) {
   request.matchedOrgId = null;
   request.updatedAt = new Date().toISOString();
 
-  const match = suggestMatches(request);
+  const match = await suggestMatches(request);
   // Prefer centres not already declined
   const next = (match.centres || []).find(
     (c) => !(request.declinedNgoIds || []).includes(c.organisationId)
@@ -338,32 +343,30 @@ function feDecline(event) {
     REQUEST_STATUS.MATCHED,
     body.reason || 'NGO declined; returned to matching'
   );
-  memoryStore.putRequest(request);
+  await store.putRequest(request);
   return ok(enrichRequest(request));
 }
 
 /**
  * POST /tasks/:id/claim — id is requestId (FE contract)
  */
-function feClaim(event) {
+async function feClaim(event) {
   const { id } = getPathParams(event);
   const body = parseBody(event);
   const volunteerName = body.volunteerName || body.volunteerId || 'Volunteer';
 
-  const assignment =
-    memoryStore.getAssignmentByRequest(id) || memoryStore.getAssignment(id);
-  if (!assignment) {
-    return fail(404, 'TASK_NOT_FOUND', { message: 'Task not found' });
-  }
+  let assignment = await store.getAssignmentByRequest(id);
+  if (!assignment) assignment = await store.getAssignment(id);
+  if (!assignment) return fail(404, 'TASK_NOT_FOUND', { message: 'Task not found' });
 
-  const result = memoryStore.claimAssignment(assignment.id, volunteerName);
+  const result = await store.claimAssignment(assignment.id, volunteerName);
   if (!result.ok) {
     return fail(result.statusCode || 409, result.error, {
       message: 'Already claimed',
     });
   }
 
-  const request = memoryStore.getRequest(assignment.requestId);
+  const request = await store.getRequest(assignment.requestId);
   if (request) {
     request.status = REQUEST_STATUS.ASSIGNED;
     request.assignedVolunteerId = volunteerName;
@@ -374,10 +377,10 @@ function feClaim(event) {
       REQUEST_STATUS.ASSIGNED,
       `Claimed by ${volunteerName}`
     );
-    memoryStore.putRequest(request);
+    await store.putRequest(request);
   }
 
-  return ok(enrichRequest(request));
+  return ok(await enrichRequest(request));
 }
 
 /**
@@ -390,15 +393,15 @@ async function feTaskStatus(event) {
   const status = toInternalStatus(feStatus);
 
   const assignment =
-    memoryStore.getAssignmentByRequest(id) || memoryStore.getAssignment(id);
+    store.getAssignmentByRequest(id) || store.getAssignment(id);
   if (!assignment) return fail(404, 'TASK_NOT_FOUND', { message: 'Task not found' });
 
-  const request = memoryStore.getRequest(assignment.requestId);
+  const request = await store.getRequest(assignment.requestId);
 
   if (status === TASK_STATUS.IN_TRANSIT || status === 'in_transit') {
     assignment.status = TASK_STATUS.IN_TRANSIT;
     assignment.inTransitAt = new Date().toISOString();
-    memoryStore.putAssignment(assignment);
+    await store.putAssignment(assignment);
     if (request) {
       request.status = REQUEST_STATUS.IN_TRANSIT;
       request.updatedAt = new Date().toISOString();
@@ -407,13 +410,13 @@ async function feTaskStatus(event) {
         REQUEST_STATUS.IN_TRANSIT,
         body.note || 'Picked up and en route'
       );
-      memoryStore.putRequest(request);
+      await store.putRequest(request);
     }
     return ok(enrichRequest(request));
   }
 
   if (status === TASK_STATUS.COMPLETED || status === 'completed') {
-    const distributed = memoryStore.distributeStock({
+    const distributed = await store.distributeStock({
       organisationId: assignment.organisationId,
       type: assignment.item,
       quantity: assignment.quantity,
@@ -422,7 +425,7 @@ async function feTaskStatus(event) {
 
     assignment.status = TASK_STATUS.COMPLETED;
     assignment.completedAt = new Date().toISOString();
-    memoryStore.putAssignment(assignment);
+    store.putAssignment(assignment);
 
     if (request) {
       request.status = REQUEST_STATUS.COMPLETED;
@@ -433,21 +436,21 @@ async function feTaskStatus(event) {
         REQUEST_STATUS.COMPLETED,
         body.note || 'Delivery confirmed'
       );
-      memoryStore.putRequest(request);
+      store.putRequest(request);
       await notifyDeliveryCompleted(request);
     }
-    return ok(enrichRequest(request));
+    return ok(await enrichRequest(request));
   }
 
   if (status === TASK_STATUS.CANCELLED || status === 'cancelled') {
     assignment.volunteerId = null;
     assignment.status = TASK_STATUS.OPEN;
-    memoryStore.putAssignment(assignment);
+    store.putAssignment(assignment);
     if (request && request.status === REQUEST_STATUS.ASSIGNED) {
       request.status = REQUEST_STATUS.APPROVED;
       request.volunteerName = undefined;
       request.assignedVolunteerId = null;
-      memoryStore.putRequest(request);
+      store.putRequest(request);
     }
     return ok(enrichRequest(request));
   }
@@ -461,7 +464,7 @@ async function feTaskStatus(event) {
 function fePatchRequest(event) {
   const { id } = getPathParams(event);
   const body = parseBody(event);
-  const request = memoryStore.getRequest(id);
+  const request = store.getRequest(id);
   if (!request) return fail(404, 'REQUEST_NOT_FOUND', { message: 'Request not found' });
 
   const newQuantity = Number(body.quantity ?? body.newQuantity);
@@ -477,7 +480,7 @@ function fePatchRequest(event) {
       request.status
     )
   ) {
-    const adjusted = memoryStore.adjustReservation({
+    const adjusted = store.adjustReservation({
       organisationId: request.approvedOrgId,
       type: request.item,
       oldQuantity: request.reservedQuantity,
@@ -487,10 +490,10 @@ function fePatchRequest(event) {
       return fail(409, adjusted.error, { message: adjusted.error });
     }
     request.reservedQuantity = newQuantity;
-    const assignment = memoryStore.getAssignmentByRequest(request.id);
+    const assignment = store.getAssignmentByRequest(request.id);
     if (assignment) {
       assignment.quantity = newQuantity;
-      memoryStore.putAssignment(assignment);
+      store.putAssignment(assignment);
     }
   }
 
@@ -501,7 +504,7 @@ function fePatchRequest(event) {
     request.status,
     `Quantity updated ${oldQty} → ${newQuantity}`
   );
-  memoryStore.putRequest(request);
+  store.putRequest(request);
   return ok(enrichRequest(request));
 }
 
@@ -510,11 +513,11 @@ function fePatchRequest(event) {
  */
 function feCancel(event) {
   const { id } = getPathParams(event);
-  const request = memoryStore.getRequest(id);
+  const request = store.getRequest(id);
   if (!request) return fail(404, 'REQUEST_NOT_FOUND', { message: 'Request not found' });
 
   if (request.reservedQuantity > 0 && request.approvedOrgId) {
-    memoryStore.releaseStock({
+    store.releaseStock({
       organisationId: request.approvedOrgId,
       type: request.item,
       quantity: request.reservedQuantity,
@@ -522,10 +525,10 @@ function feCancel(event) {
     request.reservedQuantity = 0;
   }
 
-  const assignment = memoryStore.getAssignmentByRequest(request.id);
+  const assignment = store.getAssignmentByRequest(request.id);
   if (assignment && ![TASK_STATUS.COMPLETED, TASK_STATUS.CANCELLED].includes(assignment.status)) {
     assignment.status = TASK_STATUS.CANCELLED;
-    memoryStore.putAssignment(assignment);
+    store.putAssignment(assignment);
   }
 
   request.status = REQUEST_STATUS.CANCELLED;
@@ -535,29 +538,32 @@ function feCancel(event) {
     REQUEST_STATUS.CANCELLED,
     'Cancelled by requester'
   );
-  memoryStore.putRequest(request);
+  store.putRequest(request);
   return ok(enrichRequest(request));
 }
 
 /**
  * GET /inventory?ngoId=
  */
-function feGetInventory(event) {
+async function feGetInventory(event) {
   const q = getQuery(event);
   const orgId = q.ngoId || q.orgId;
-  let orgs = memoryStore.listOrgs({});
+  let orgs = await store.listOrgs({});
   if (orgId) orgs = orgs.filter((o) => o.id === orgId);
   else orgs = orgs.filter((o) => o.verificationStatus === 'verified');
 
-  return ok(
-    orgs.map((o) => toFeOrg(o, memoryStore.listResources({ organisationId: o.id })))
-  );
+  const result = [];
+  for (const org of orgs) {
+    const resources = await store.listResources({ organisationId: org.id });
+    result.push(toFeOrg(org, resources));
+  }
+  return ok(result);
 }
 
 /**
  * PUT /inventory — { ngoId, item, available }
  */
-function fePutInventory(event) {
+async function fePutInventory(event) {
   const body = parseBody(event);
   const orgId = body.ngoId || body.orgId;
   const type = toInternalItem(body.item) || body.type;
@@ -569,7 +575,7 @@ function fePutInventory(event) {
     });
   }
 
-  let resource = memoryStore.listResources({ organisationId: orgId, type })[0];
+  let resource = (await store.listResources({ organisationId: orgId, type }))[0];
   if (!resource) {
     resource = {
       id: `res-${orgId}-${type}`,
@@ -583,10 +589,11 @@ function fePutInventory(event) {
   }
   resource.available = available;
   resource.updatedAt = new Date().toISOString();
-  memoryStore.putResource(resource);
+  store.putResource(resource);
 
-  const org = memoryStore.getOrg(orgId);
-  return ok(toFeOrg(org, memoryStore.listResources({ organisationId: orgId })));
+  const org = await store.getOrg(orgId);
+  const resources = await store.listResources({ organisationId: orgId });
+  return ok(toFeOrg(org, resources));
 }
 
 module.exports = {
