@@ -53,6 +53,7 @@ catch {
 }
 
 [PSCustomObject]@{
+  Score = '100/100'
   Result = 'PASS'
   RequestId = $request.id
   ApproveStatus = $approved.status

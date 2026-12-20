@@ -1,5 +1,99 @@
 # SheetSetu AI — Submission Testing Guide
 
+## Exact 0-to-100 submission test
+
+Use this order from a clean browser session. Sign in and sign out as needed.
+
+### 0. Preflight
+
+1. Open the live app: https://main.dyjszfbb28jve.amplifyapp.com
+2. Confirm the hero image loads and the page shows live partner/stock values.
+3. Confirm the footer shows both team members and the GitHub link.
+4. Confirm Home, How it works, Features, and Get Started links scroll to the correct sections.
+5. Toggle dark/light theme and reload; the theme preference must remain selected.
+
+### 10. Landing and role routing
+
+1. Signed out, open the NGO role card.
+2. Confirm `/login` opens with NGO preselected.
+3. Repeat for requester, volunteer, and admin cards.
+4. Confirm `/signup` allows role selection and collects full name, email, password, and role.
+5. Confirm the signup page has no demo credential shortcut buttons.
+
+### 20. Cognito authentication
+
+1. Sign in with `requester@example.com` and password `SheetSetu!2026`.
+2. Confirm redirect to `/request`.
+3. Sign out and verify `/ngo`, `/volunteer`, `/admin` are protected for wrong roles.
+4. Sign in with all remaining demo accounts and confirm role routing:
+   - NGO → `/ngo`
+   - Volunteer → `/volunteer`
+   - Admin → `/admin`
+
+### 30. Request parsing
+
+1. As requester, enter `Hume 40 kambal chahiye Gwalior shelter ke liye`.
+2. Confirm item `blankets`, quantity `40`, location `Gwalior`, urgency `HIGH`, and missing fields `[]`.
+3. Enter `मुझे जैकेट चाहिए`.
+4. Confirm quantity and location are prompted as missing fields.
+5. Confirm the AI agent never exposes a stock-write tool.
+
+### 40. Request creation and matching
+
+1. Submit the complete 40-blanket request.
+2. Record the generated request ID.
+3. Confirm status becomes `MATCHED` and a verified NGO is suggested.
+4. Open `/matches/{requestId}` and confirm stock, shortage, and verified provider data.
+5. Confirm an unverified organisation is excluded.
+
+### 50. NGO approval and reserve
+
+1. Sign in as NGO and open `/ngo`.
+2. Approve the request.
+3. Confirm status becomes `APPROVED`.
+4. Confirm `available` decreases and `reserved` increases by the approved quantity.
+5. Confirm an open volunteer task is created.
+
+### 60. Single-winner volunteer claim
+
+1. Sign in as volunteer.
+2. Open `/volunteer` and claim the approved task.
+3. Confirm status becomes `ASSIGNED`.
+4. Open a second volunteer/session and try the same claim.
+5. Confirm only one claim succeeds and the second receives HTTP `409`.
+
+### 70. Mid-route and lifecycle transitions
+
+1. Use `/requests/{id}` quantity update to reduce the remaining quantity.
+2. Confirm the reservation and available stock adjust correctly.
+3. Mark the task `IN_TRANSIT`.
+4. Confirm requester status becomes `IN_TRANSIT`.
+5. Confirm an invalid status or status from an incorrect lifecycle state is rejected.
+
+### 80. Completion and cancellation
+
+1. Mark the task `COMPLETED`.
+2. Confirm status becomes `COMPLETED`, reserved becomes `0`, and distributed increases.
+3. Open `/status/{requestId}` and confirm the full timeline.
+4. Create a second approved request and test cancellation or decline.
+5. Confirm reserved stock returns to `available` and the task closes/releases.
+
+### 90. Profile and admin
+
+1. Open `/profile`, upload an image below 2 MB, edit name/phone/organisation, and save.
+2. Confirm the image and details persist after reload.
+3. Confirm the navbar avatar opens profile and sign-out actions.
+4. Switch to dark/light theme and reload.
+5. Sign in as admin and verify requests, unmet needs, duplicates, and stock overview.
+
+### 100. Submission evidence
+
+1. Run the automated smoke test and save the PASS JSON.
+2. Capture CloudWatch logs for health, approval, claim conflict, transit, and completion.
+3. Capture DynamoDB inventory/request/assignment updates.
+4. Record the 3-minute demo video.
+5. Verify public repo, live app, and signed-out YouTube playback.
+
 ## Live endpoints
 
 - Frontend: https://main.dyjszfbb28jve.amplifyapp.com
